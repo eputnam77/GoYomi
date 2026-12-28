@@ -52,6 +52,7 @@ const DEFAULTS = {
   guide: 'every',            // how much the coach says before a move (trainer.js GUIDES)
   speak: false,
   speechRate: 1,
+  folds: {},                 // sections opened or closed by the player: data-fold -> open
   sound: true,
   shortcuts: true,           // single-letter keyboard shortcuts (L, A, H, P…); can be turned off (WCAG 2.1.4)
   show: { liberties: true, atari: true, territory: false, preview: true, feedback: true, hints: false, numbers: false },
@@ -1509,6 +1510,7 @@ function load() {
     if (!Number.isFinite(settings.komi)) settings.komi = DEFAULTS.komi;
     if (!GUIDES.some(o => o.key === settings.guide)) settings.guide = DEFAULTS.guide;
     if (!SPEECH_RATES.includes(settings.speechRate)) settings.speechRate = DEFAULTS.speechRate;
+    if (!settings.folds || typeof settings.folds !== 'object') settings.folds = {};
     game = Game.fromSGF(d.sgf);
     gameId = typeof d.gameId === 'string' && d.gameId ? d.gameId : String(Date.now());
     const list = v => Array.isArray(v) ? v : [];
@@ -1610,6 +1612,10 @@ function syncOptions() {
   $('#optFindYourself').checked = settings.findYourself;
   $('#optLadder').checked = settings.ladder;
   $('#optSpeak').checked = settings.speak;
+  for (const el of document.querySelectorAll('[data-fold]')) {
+    const open = settings.folds[el.dataset.fold];
+    if (typeof open === 'boolean') el.open = open;
+  }
   $('#optGuide').value = settings.guide;
   $('#optRate').value = String(settings.speechRate);
   $('#optSound').checked = settings.sound;
@@ -1656,6 +1662,10 @@ function setupControls() {
     flash('Cleared. The coach starts fresh.');
     render();
   };
+  for (const el of document.querySelectorAll('[data-fold]')) {
+    // Saved on the click, before the browser flips it: the toggle event also fires for the page's own changes.
+    el.querySelector('summary').addEventListener('click', () => { settings.folds[el.dataset.fold] = !el.open; save(); });
+  }
   $('#btnMute').onclick = () => $('#optSpeak').click();
   $('#btnRepeat').onclick = () => { hush(); announce(plainText(trainer.prompt) || 'Nothing to repeat.'); };
   $('#trainerBody').onclick = e => {

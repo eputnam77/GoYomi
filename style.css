@@ -247,6 +247,12 @@ button.on:hover:not(:disabled) { background: #ffeca6; }
 .settings .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .settings select { min-width: 0; }
 
+/* Sections that fold away. Each remembers whether it was left open (app.js, data-fold). */
+.fold { border-top: 1px solid var(--line); padding-top: 10px; }
+.fold summary, .fold-card summary { cursor: pointer; font-weight: 600; }
+.fold-card summary h2 { display: inline; margin: 0; }
+.fold-card[open] summary { margin-bottom: 8px; }
+.fold-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding-top: 10px; }
 .learn details { border-top: 1px solid var(--line); padding: 8px 0; }
 .learn details:first-of-type { border-top: 0; padding-top: 0; }
 .learn summary { cursor: pointer; font-weight: 600; }

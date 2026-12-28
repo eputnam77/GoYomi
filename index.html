@@ -111,8 +111,10 @@
     </section>
 
     <section class="card">
-      <h2>Show on board</h2>
-      <div id="toggles" class="toggles"></div>
+      <details class="fold-card" data-fold="show">
+        <summary><h2>Show on board</h2></summary>
+        <div id="toggles" class="toggles"></div>
+      </details>
     </section>
   </aside>
 
@@ -123,50 +125,70 @@
         <label>AI strength <select id="optLevel"></select></label>
         <label>Coach guidance <select id="optGuide"></select></label>
         <small class="muted help">Before each move the coach can ask what you see, and stop you before a serious mistake.</small>
-        <label>Coach depth
-          <select id="optCoach">
-            <option value="16000">Quick</option>
-            <option value="48000">Normal</option>
-            <option value="120000">Deep (slower)</option>
-          </select>
-        </label>
-        <label>Coach engine
-          <select id="optEngine">
-            <option value="katago">KataGo (neural network)</option>
-            <option value="builtin">Built-in</option>
-          </select>
-        </label>
-        <small class="muted help" id="engineInfo"></small>
-        <label>Coach explains for <select id="optCoachFor"></select></label>
-        <small class="muted help">Changes what the coach says, not how the AI plays.</small>
-        <label class="inline"><input type="checkbox" id="optGradeAI"> Grade AI moves</label>
-        <label class="inline"><input type="checkbox" id="optFindYourself"> Find better moves yourself</label>
-        <small class="muted help">After a mistake the coach keeps its move to itself: try again, or ask for the answer.</small>
-        <label class="inline"><input type="checkbox" id="optLadder"> Change AI strength after each game</label>
-        <small class="muted help">Win and the next game is a level up; lose and it's a level down.</small>
-        <label class="inline"><input type="checkbox" id="optSound"> Sound</label>
-        <label class="inline"><input type="checkbox" id="optShortcuts"> Single-key shortcuts</label>
-        <small class="muted help">Letter keys like H (hint) and P (pass). Turn off if they get pressed by accident, say by speech input.</small>
-        <label class="inline"><input type="checkbox" id="optSpeak"> Coach's voice</label>
-        <label>Voice speed
-          <select id="optRate">
-            <option value="0.8">Slow</option><option value="1">Normal</option><option value="1.2">Fast</option><option value="1.4">Faster</option>
-          </select>
-        </label>
-        <small class="muted help" id="speakNote" hidden>Speech isn't available in this browser.</small>
-        <div class="row">
-          <button id="btnExport">Save SGF</button>
-          <button id="btnImport">Load SGF</button>
-          <input type="file" id="fileInput" accept=".sgf,text/plain" hidden>
-          <button id="btnForget" type="button">Clear coach's memory</button>
-        </div>
+        <details class="fold" data-fold="coach">
+          <summary>More coach options</summary>
+          <div class="fold-body">
+            <label>Coach depth
+              <select id="optCoach">
+                <option value="16000">Quick</option>
+                <option value="48000">Normal</option>
+                <option value="120000">Deep (slower)</option>
+              </select>
+            </label>
+            <label>Coach engine
+              <select id="optEngine">
+                <option value="katago">KataGo (neural network)</option>
+                <option value="builtin">Built-in</option>
+              </select>
+            </label>
+            <small class="muted help" id="engineInfo"></small>
+            <label>Coach explains for <select id="optCoachFor"></select></label>
+            <small class="muted help">Changes what the coach says, not how the AI plays.</small>
+            <label class="inline"><input type="checkbox" id="optGradeAI"> Grade AI moves</label>
+            <label class="inline"><input type="checkbox" id="optFindYourself"> Find better moves yourself</label>
+            <small class="muted help">After a mistake the coach keeps its move to itself: try again, or ask for the answer.</small>
+          </div>
+        </details>
+        <details class="fold" data-fold="game">
+          <summary>Game and keyboard</summary>
+          <div class="fold-body">
+            <label class="inline"><input type="checkbox" id="optLadder"> Change AI strength after each game</label>
+            <small class="muted help">Win and the next game is a level up; lose and it's a level down.</small>
+            <label class="inline"><input type="checkbox" id="optShortcuts"> Single-key shortcuts</label>
+            <small class="muted help">Letter keys like H (hint) and P (pass). Turn off if they get pressed by accident, say by speech input.</small>
+          </div>
+        </details>
+        <details class="fold" data-fold="sound">
+          <summary>Sound and voice</summary>
+          <div class="fold-body">
+            <label class="inline"><input type="checkbox" id="optSound"> Sound</label>
+            <label class="inline"><input type="checkbox" id="optSpeak"> Coach's voice</label>
+            <label>Voice speed
+              <select id="optRate">
+                <option value="0.8">Slow</option><option value="1">Normal</option><option value="1.2">Fast</option><option value="1.4">Faster</option>
+              </select>
+            </label>
+            <small class="muted help" id="speakNote" hidden>Speech isn't available in this browser.</small>
+          </div>
+        </details>
+        <details class="fold" data-fold="files">
+          <summary>Saved games and memory</summary>
+          <div class="fold-body">
+            <div class="row">
+              <button id="btnExport">Save SGF</button>
+              <button id="btnImport">Load SGF</button>
+              <input type="file" id="fileInput" accept=".sgf,text/plain" hidden>
+              <button id="btnForget" type="button">Clear coach's memory</button>
+            </div>
+          </div>
+        </details>
         <small class="muted help save-note" id="saveNote" role="status" hidden></small>
       </div>
     </section>
 
     <section class="card learn">
       <h2>Learn</h2>
-      <details open>
+      <details data-fold="rules" open>
         <summary>The rules in one minute</summary>
         <p>Players take turns placing a stone on an empty intersection. Stones never move.</p>
         <p><b>Liberties</b> are the empty points right next to a group (up, down, left, right). Stones next to each other in a line form one group and share liberties; stones touching only diagonally are not connected.</p>
@@ -175,13 +197,13 @@
         <p><b>Ko:</b> if you just captured one stone, your opponent can't immediately recapture in a way that repeats the board. They must play elsewhere first.</p>
         <p><b>End:</b> when both players pass in a row. The coach marks the dead stones (click a group if you disagree), then counts: your score is your stones plus the empty points only you surround. This is Chinese (area) counting. White gets <b>komi</b> for moving second.</p>
       </details>
-      <details>
+      <details data-fold="life">
         <summary>Life and death</summary>
         <p>A group is safe forever if it has <b>two separate eyes</b> (enclosed empty points). The opponent can't fill both, because playing into either one alone would be suicide.</p>
         <p>A group with only one eye, or none, can eventually be surrounded and captured.</p>
         <p>Turn on <b>Territory</b> to see which groups the coach thinks are dead. They get a small square.</p>
       </details>
-      <details>
+      <details data-fold="tips">
         <summary>Tips for 9×9</summary>
         <ul>
           <li>Start in the centre (E5) or on the 3-3 / 3-4 points (C3, C4, G7…). First-line moves are small early on.</li>
@@ -195,7 +217,7 @@
           <li>Stuck? Press <b>Hint</b> for the coach's best moves, or <b>Their idea</b> to see what your opponent is planning.</li>
         </ul>
       </details>
-      <details>
+      <details data-fold="keys">
         <summary>Keyboard</summary>
         <p><kbd>←</kbd>/<kbd>→</kbd> step · <kbd>Home</kbd>/<kbd>End</kbd> start/latest (on the board or its buttons) · <kbd>U</kbd> take back · <kbd>H</kbd> hint · <kbd>O</kbd> their idea · <kbd>P</kbd> pass · <kbd>Esc</kbd> clear markers<br>
         <kbd>L</kbd> liberties · <kbd>A</kbd> atari · <kbd>T</kbd> territory · <kbd>V</kbd> preview · <kbd>G</kbd> grades · <kbd>B</kbd> best moves · <kbd>N</kbd> numbers<br><kbd>Tab</kbd> to the board, then <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> move · <kbd>Enter</kbd> play · <kbd>PgUp</kbd>/<kbd>PgDn</kbd> step · <kbd>S</kbd> speech · <kbd>R</kbd> repeat<br>
