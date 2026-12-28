@@ -24,6 +24,11 @@ function areaList(areas) {
   return areas ? `<div class="tr-areas"><p>The best move is in one of these areas. Look there first, then choose a point.</p><ul class="explain">${areas.map(a => `<li><b>${a.name[0].toUpperCase()}${a.name.slice(1)}</b>: ${a.fact}.</li>`).join('')}</ul></div>` : '';
 }
 
+// What the numbers on the stones mean: shown until the player has read it.
+export const NUMBERS_NOTE = 'The number on a stone is its liberties: the empty points right beside it, not diagonally. Joined stones share one number. At 1, they can be captured next move.';
+// Under the board: that note, else a reminder (questions.js fewLibertiesNote).
+export const boardNoteHtml = (explain, reminder) => explain ? `<p>${NUMBERS_NOTE}</p><button data-act="numbers-seen">Got it</button>` : reminder ? `<p>${reminder}</p>` : '';
+
 // The two kinds of help, smaller one first.
 const HELP = 'A clue shows where to look. Best moves shows the answer.';
 const best = ctx => !ctx.hintsAlways && button('hint', ctx.hintsOn ? 'Hide best moves' : 'Show best moves');

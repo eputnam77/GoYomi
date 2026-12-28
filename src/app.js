@@ -6,7 +6,7 @@ import { Engine, EnginePool, KataWorker, KataEngine, KataPool, MIN_RATE } from '
 import { LEVELS, LEVEL_BATCH, nextLevel, keyMoments, skippedPoint, topChoices, earlyPass, chooseMove, chooseKataMove, shouldPass, estimateDead, entryFor, preferUsefulMove, readRecipe, workKey, gradesMove, GRADES, threats, describeScore, effort } from './coach.js';
 import { gradeFrom, hintsFor, hintNotes, hintCandidates } from './hints.js';
 import { boardFacts, cachedFacts } from './explain.js';
-import { COACH_FOR, resolveLevel, gradeLabel, levelGrade, verdict, describe, describeNote, atariWarnings, ignoreNote, betterLine, regionName, hideAnswer, mistakeLines, missedLine } from './wording.js';
+import { COACH_FOR, resolveLevel, gradeLabel, levelGrade, verdict, isTie, describe, describeNote, atariWarnings, ignoreNote, betterLine, regionName, hideAnswer, mistakeLines, missedLine } from './wording.js';
 import { BoardView } from './view.js';
 import { linkPoints, pointReadout, movePhrase, plainText, positionPhrase, resultPhrase } from './access.js';
 import { initAnnouncer, announce, speak, hush, setSpeech, setSpeechRate, repeatLast, speechAvailable } from './announce.js';
@@ -14,7 +14,8 @@ import { renderGraph } from './graph.js';
 import { safeStorage } from './storage.js';
 import { createTrainer, GUIDES } from './trainer.js';
 import { trainingStore, reviewOf } from './training.js';
-import { trainerHtml, reviewHtml, hintHtml } from './panel.js';
+import { fewLibertiesNote } from './questions.js';
+import { trainerHtml, reviewHtml, hintHtml, boardNoteHtml, NUMBERS_NOTE } from './panel.js';
 import { stoneSound, playSound, setSoundEnabled, SOUNDS, ZZFXSound } from './sound.js';
 
 const $ = s => document.querySelector(s);
@@ -55,6 +56,7 @@ const DEFAULTS = {
   speechRate: 1,
   folds: {},                 // sections opened or closed by the player: data-fold -> open
   sound: true,
+  numbersNote: true,         // explain the numbers on the stones, until the player says Got it
   shortcuts: true,           // single-letter keyboard shortcuts (L, A, H, P…); can be turned off (WCAG 2.1.4)
   show: { liberties: true, atari: true, territory: false, preview: true, feedback: true, hints: false, numbers: false },
 };
@@ -869,6 +871,7 @@ function render() {
   trainer.sync();
   renderTrainer();
   renderBoard();
+  renderBoardNote();
   renderPlayers();
   renderCoach();
   renderScorePanel();
@@ -975,6 +978,24 @@ function renderBoard() {
   if (locatePt !== null) s.locate = locatePt;
   Object.assign(s, trainer.overlay());
   view.render(s);
+}
+
+// Under the board: what the numbers on the stones mean (until the player has
+// read it), or a reminder about a group running out of liberties. Neither
+// while the numbers are hidden, as when the coach is asking about them.
+let boardNoteSaid = null;
+function renderBoardNote() {
+  const node = game.current, el = $('#boardNote');
+  const numbers = settings.show.liberties && !settings.show.numbers && mode === 'play' && !trainer.asking && !resigned && !game.isOver(node);
+  const explain = numbers && settings.numbersNote && POINTS.some(p => node.board.color[p] !== EMPTY);
+  const reminder = numbers && settings.coach && settings.show.atari && !!settings.human && node.board.toPlay === settings.human && coachLevel() !== 'strong'
+    ? fewLibertiesNote({ board: node.board, me: settings.human, analysis: node.analysis, threat: node.reads && node.reads.threat }) : '';
+  const html = boardNoteHtml(explain, reminder);
+  el.hidden = !html;
+  setHTML(el, linkPoints(html));
+  // Heard once: the explanation, then each reminder when it appears.
+  const said = explain ? 'numbers' : reminder && `${node.id}|${reminder}`;
+  if (said && said !== boardNoteSaid) { boardNoteSaid = said; announce(explain ? NUMBERS_NOTE : reminder); }
 }
 
 function renderPlayers() {
@@ -1236,7 +1257,7 @@ function moveEntry(node) {
       `<div class="fb-actions"><button data-act="retry" data-id="${node.id}">Try again</button><button data-act="reveal" data-id="${node.id}">Show answer</button></div>`;
   } else {
     html = head(`<span class="pill" style="--pill:${ctx.shown.color};--pill-ink:${ctx.shown.ink}">${ctx.shown.label}</span>`) + `<p>${found(node, ctx.shown) ? '<b>You found it!</b> ' : ''}${verdict(g, level, ctx.shown)}</p>`;
-    if (g.grade !== 'best' && g.bestMove !== PASS) {
+    if (g.grade !== 'best' && !isTie(g) && g.bestMove !== PASS) {
       html += `<div class="fb-actions"><button data-act="try" data-id="${node.id}">${armed === node ? `Play ${ptName(g.bestMove)}` : `Try ${ptName(g.bestMove)} instead`}</button></div>`;
     }
   }
@@ -1718,7 +1739,7 @@ function setupControls() {
     disarm();
     if (e.target.closest && e.target.closest('.board-svg')) swallowClick = true;
   }, true);
-  for (const id of ['#trainer', '#feedback', '#warnings', '#threatBox', '#review']) {
+  for (const id of ['#boardNote', '#trainer', '#feedback', '#warnings', '#threatBox', '#review']) {
     const box = $(id);
     box.addEventListener('pointerover', e => locate(ptOf(e.target)));
     box.addEventListener('pointerout', e => { if (ptOf(e.relatedTarget) === null) locate(null); });
@@ -1726,6 +1747,11 @@ function setupControls() {
     box.addEventListener('focusout', () => locate(null));
   }
 
+  $('#boardNote').addEventListener('click', e => {
+    if (!e.target.closest('[data-act=numbers-seen]')) return;
+    settings.numbersNote = false;
+    save(); render();
+  });
   $('#btnPass').onclick = humanPass;
   $('#btnUndo').onclick = takeBack;
   $('#btnHint').onclick = () => {

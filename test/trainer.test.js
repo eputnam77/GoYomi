@@ -5,12 +5,12 @@ import assert from 'node:assert/strict';
 import { Board, BLACK, WHITE, PASS, POINTS, parsePt, ptName } from '../src/board.js';
 import { Game } from '../src/game.js';
 import { gradeMove } from '../src/coach.js';
-import { buildQuestion, gradeAnswer, gradeVerify, pickQuestions, endangered, targets, STEPS } from '../src/questions.js';
+import { buildQuestion, gradeAnswer, gradeVerify, pickQuestions, endangered, targets, STEPS, fewLibertiesNote } from '../src/questions.js';
 import { priceMove, shouldChallenge, buildChallenge, startingAreas, openingAdvice, recoveredNote } from '../src/challenge.js';
 import { initialTurn, turnReducer } from '../src/turn.js';
 import { createTrainer } from '../src/trainer.js';
 import { trainingStore, missWeights, focusAfter, focusFor, reviewOf } from '../src/training.js';
-import { trainerHtml, reviewHtml } from '../src/panel.js';
+import { trainerHtml, reviewHtml, boardNoteHtml } from '../src/panel.js';
 
 const P = parsePt;
 const even = POINTS.map(() => 0);
@@ -347,4 +347,20 @@ test('training memory: damaged rows are dropped, and the good ones still count',
   assert.ok(missWeights(s.rows).safety > 1);
   assert.equal(focusFor(s.rows, 'next').step, 'safety');
   assert.equal(reviewOf(s.rows, 'g').mistakes, 1);
+});
+
+test('few liberties: a reminder only for a group in real danger, and not for one already in atari', () => {
+  // Black E5-E4 has two liberties (D4, E3) and White can chase it down.
+  const g = new Game();
+  for (const m of 'E5 D5 E4 E6 C7 F5 G7 F4'.split(' ')) g.play(P(m));
+  const note = (over = {}) => fewLibertiesNote(ctx({ board: g.board, analysis: null, threat: null, ...over }));
+  assert.match(note(), /^Watch your 2 stones at E5: they have only 2 liberties left\./);
+  assert.equal(note({ threat: read(WHITE, [{ move: 'E3' }], { ownership: POINTS.map(() => 0.5) }) }), '', 'the read says they live');
+  assert.equal(fewLibertiesNote(ctx()), '', 'C7 is in atari: the atari warning says it');
+});
+
+test('board note: the explanation of the numbers comes before any reminder', () => {
+  assert.match(boardNoteHtml(true, 'Watch your stone.'), /liberties.*Got it/);
+  assert.equal(boardNoteHtml(false, 'Watch your stone.'), '<p>Watch your stone.</p>');
+  assert.equal(boardNoteHtml(false, ''), '');
 });

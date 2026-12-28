@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, existsSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, existsSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -95,4 +95,19 @@ test('build: an older page reloads once; a late answer after starting changes no
   arrive({ json: () => Promise.resolve({ version: '0123456789' }) }); await flush();
   assert.equal(late.started.length, 1, 'started once');
   assert.equal(late.reloads(), 0, 'no reload once the game is running');
+});
+
+test('build: each module in the bundle exports what its source does (commas in exported text are not names)', async () => {
+  const app = text('app.js');
+  let checked = 0;
+  for (const f of readdirSync('src').filter(f => f.endsWith('.js') && f !== 'app.js' && !f.endsWith('-worker.js'))) {
+    const at = app.indexOf(`// ---- ${f}\n`);
+    if (at < 0) continue;
+    const next = app.indexOf('\n// ---- ', at + 1), block = app.slice(at, next < 0 ? undefined : next);
+    const id = block.match(/^const (\w+) = \{\};$/m)[1];
+    const built = [...block.matchAll(new RegExp(`\\b${id}\\.(\\w+) = `, 'g'))].map(m => m[1]).sort();
+    assert.deepEqual(built, Object.keys(await import(`../src/${f}`)).sort(), f);
+    checked++;
+  }
+  assert.ok(checked > 15, `${checked} modules checked`);
 });

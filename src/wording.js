@@ -54,6 +54,11 @@ export function whereBetter(move, best) {
   return d <= 2 ? 'here' : d >= 4 && regionOf(move) !== regionOf(best) ? 'elsewhere' : null;
 }
 
+// As good as the coach's choice, as far as the reads can tell: which of the two
+// comes first is chance (E5 as a first move reads up to 3% behind, or level),
+// so it mustn't sound like a correction.
+export const isTie = g => g.grade !== 'best' && g.ptLoss < 0.5 && g.wrLoss < 0.04;
+
 export function verdict(g, level, shown) {
   if (g.grade === 'best') {
     // How far ahead of the next best move it was: a true reason it was best,
@@ -67,8 +72,8 @@ export function verdict(g, level, shown) {
   const passed = g.bestMove === PASS;
   const best = passed ? '<b>passing</b>' : `<b>${ptName(g.bestMove)}</b>`;
   if (!shown.flagged) {
-    return g.ptLoss < 0.5 && g.wrLoss < 0.02
-      ? `About as good as the coach's choice, ${best}.`
+    return isTie(g)
+      ? level === 'beginner' ? 'Just as good as the coach\'s own choice.' : `Just as good as the coach's own choice, ${best}.`
       : `A fine move. The coach slightly preferred ${best}.`;
   }
   // A better way to play here, or a bigger move somewhere else: they're different lessons.

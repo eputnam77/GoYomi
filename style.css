@@ -293,7 +293,7 @@ button.on:hover:not(:disabled) { background: #ffeca6; }
   .board-col, .side { display: contents; }
   /* Room for the question below the board on a short window. */
   .topbar, .board-wrap { order: 1; align-self: center; max-width: max(min(100%, 420px), min(100%, calc(var(--vh) - 330px))); }
-  .message { order: 2; align-self: center; min-height: 0; }
+  .message { order: 2; align-self: center; min-height: 0; } .board-note { order: 2; }
   .trainer { order: 3; min-height: 170px; }
   .controls, .nav, .variations { order: 4; }
   .side > .card:not(.trainer), .more { order: 5; }
@@ -334,3 +334,7 @@ menu { display: flex; justify-content: flex-end; gap: 8px; padding: 0; margin: 1
   .stone.vanish { display: none; }
 }
 .tr-hints p { margin: 8px 0 4px; }
+.board-note { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 560px; padding: 8px 12px; border-radius: 8px; font-size: 14px; background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.board-note[hidden] { display: none; }
+.board-note p { margin: 0; flex: 1; }
+.board-note button { flex: none; }

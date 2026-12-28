@@ -94,6 +94,16 @@ export function targets({ board, me, analysis, check }) {
   });
 }
 
+// A reminder about the player's groups with 2 liberties, only when they're in
+// real danger (endangered): most groups with 2 are fine. In atari, the
+// warnings say it (wording.js atariWarnings). '' for none.
+export function fewLibertiesNote(ctx) {
+  const low = endangered(ctx).filter(g => g.libs.length === 2);
+  if (!low.length) return '';
+  const g = low.reduce((a, b) => b.stones.length > a.stones.length ? b : a), one = g.stones.length === 1;
+  return `Watch ${groupName(g, 'your')}: ${one ? 'it has' : 'they have'} only 2 liberties left. One more AI move there puts ${one ? 'it' : 'them'} in atari.`;
+}
+
 // ------------------------------------------------------------------ building
 
 const groupData = (ctx, color, whose) => groupsOf(ctx.board, color).map(g => ({

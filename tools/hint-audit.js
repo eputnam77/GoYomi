@@ -18,7 +18,7 @@ import { buildPosition } from '../src/recipe.js';
 import { moveFacts } from '../src/explain.js';
 import { hintsFor, hintNotes, gradeFrom } from '../src/hints.js';
 import { levelGrade, verdict, describe, betterLine } from '../src/wording.js';
-import { pickQuestions, gradeAnswer } from '../src/questions.js';
+import { pickQuestions, gradeAnswer, fewLibertiesNote } from '../src/questions.js';
 import { priceMove, shouldChallenge, buildChallenge, startingAreas } from '../src/challenge.js';
 import { KataSearch } from '../src/katago/search.js';
 import { Evaluator } from '../src/katago/evaluator.js';
@@ -164,7 +164,7 @@ function hintReport(games, level) {
 function textReport(games, level, only) {
   const rand = rng(7), counts = new Map();
   const say = (kind, text) => { const k = `${kind}: ${text.replace(/\b[A-HJ][1-9]\b/g, '@').replace(/\b\d+\b/g, '#')}`; counts.set(k, (counts.get(k) || 0) + 1); };
-  let silent = 0, graded = 0, turns = 0, reasoned = 0;
+  let silent = 0, graded = 0, turns = 0, reasoned = 0, reminded = 0;
   for (const { g, t, node, next, board } of turnsOf(games)) {
     if (only != null && g.id !== only) continue;
     const log = (kind, text) => { say(kind, text); if (only != null) console.log(`   ${kind}: ${text}`); };
@@ -177,6 +177,8 @@ function textReport(games, level, only) {
       const answer = q.input === 'groups' ? (q.targets.length ? { items: q.targets } : { none: true }) : q.input === 'choice' ? { value: q.choices[0].value } : { items: [t.move] };
       log('  answered', gradeAnswer(q, answer).text);
     }
+    const low = fewLibertiesNote(ctx);
+    if (low) { reminded++; log('reminder', low); }
     for (const a of startingAreas(ctx)) log('area', `${a.name}: ${a.fact}`);
     if (only != null) console.log(`   hints: ${hintList(t.root, board, t.after, { level }).map(h => `${ptName(h.move)} ${h.label} ${h.sub}`).join(', ')}`);
     const hints = hintList(t.root, board, t.after, { level });
@@ -203,6 +205,7 @@ function textReport(games, level, only) {
   }
   if (only == null) for (const [k, n] of [...counts].sort((a, b) => a[0].split(':')[0].localeCompare(b[0].split(':')[0]) || b[1] - a[1])) console.log(`${String(n).padStart(4)}  ${k}`);
   console.log(`\nbest moves shown with a reason: ${pct(reasoned, turns)}`);
+  console.log(`turns with a reminder about 2 liberties: ${pct(reminded, turns)}`);
   console.log(`graded moves with no reason given: ${pct(silent, graded)}`);
 }
 

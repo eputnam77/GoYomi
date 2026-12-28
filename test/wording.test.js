@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BLACK, WHITE, parsePt } from '../src/board.js';
-import { resolveLevel, levelGrade, verdict, describe, describeNote, atariWarnings, ignoreNote, whyMove, betterLine, regionName, hideAnswer, mistakeLines, missedLine } from '../src/wording.js';
+import { resolveLevel, levelGrade, verdict, isTie, describe, describeNote, atariWarnings, ignoreNote, whyMove, betterLine, regionName, hideAnswer, mistakeLines, missedLine } from '../src/wording.js';
 import { Game } from '../src/game.js';
 
 const P = parsePt;
@@ -35,7 +35,8 @@ test('verdict: numbers only above beginner level', () => {
   assert.equal(verdict(g, 'improving', levelGrade(g, 'improving')), 'About <b>6.2 points</b> worse than <b>D4</b>.');
   assert.equal(verdict(g, 'strong', levelGrade(g, 'strong')), 'About <b>6.2 points</b> worse than <b>D4</b> (win chance −12%).');
   const close = { grade: 'good', ptLoss: 0.2, wrLoss: 0.01, bestMove: P('D4') };
-  assert.equal(verdict(close, 'beginner', levelGrade(close, 'beginner')), 'About as good as the coach\'s choice, <b>D4</b>.');
+  assert.equal(verdict(close, 'beginner', levelGrade(close, 'beginner')), 'Just as good as the coach\'s own choice.', 'a tie names no other move: it isn\'t a correction');
+  assert.match(verdict(close, 'improving', levelGrade(close, 'improving')), /^Just as good as the coach's own choice, <b>D4<\/b>/);
   const small = { grade: 'inaccuracy', ptLoss: 2.5, wrLoss: 0.06, bestMove: P('D4') };
   assert.equal(verdict(small, 'improving', levelGrade(small, 'improving')), 'A fine move. The coach slightly preferred <b>D4</b>.');
   assert.equal(verdict({ grade: 'best', bestMove: P('D4') }, 'beginner', levelGrade({ grade: 'best' }, 'beginner')), 'Exactly the coach\'s choice.');
@@ -393,4 +394,10 @@ test('describe: a forcing move says the opponent must answer, and names the foll
   assert.deepEqual(describe(facts, ctx('strong')), ['Forcing (sente): threatens to capture the AI\'s stone at F4; E4 answers, then G3.']);
   const away = facts.map(f => f.type === 'threat' ? { ...f, forcing: { reply: P('E4'), then: P('C7') } } : f);
   assert.match(describe(away, ctx('improving'))[0], /Then you can play elsewhere\.$/);
+});
+
+test('isTie: within what two reads of the same move can differ by, and no further', () => {
+  const g = (ptLoss, wrLoss, grade = 'good') => isTie({ grade, ptLoss, wrLoss });
+  assert.ok(g(0.1, 0.03), 'the first move at E5, on an unlucky read');
+  assert.ok(!g(0.1, 0.045) && !g(0.6, 0) && !g(0, 0, 'best'));
 });

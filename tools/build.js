@@ -30,8 +30,17 @@ const modId = file => '__' + path.relative(src, file).replace(/\.js$/, '').repla
 
 // Splits a declaration list on top-level commas: "A = 0, B = [1, 2]" -> ["A = 0", "B = [1, 2]"].
 function splitTopLevel(s) {
-  const out = []; let depth = 0, cur = '';
+  const out = []; let depth = 0, cur = '', quote = '', escaped = false;
   for (const ch of s) {
+    // Commas and brackets inside a string are just text.
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === quote) quote = '';
+      cur += ch;
+      continue;
+    }
+    if ('\'"`'.includes(ch)) { quote = ch; cur += ch; continue; }
     if ('([{'.includes(ch)) depth++;
     if (')]}'.includes(ch)) depth--;
     if (ch === ',' && depth === 0) { out.push(cur); cur = ''; } else cur += ch;
