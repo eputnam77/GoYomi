@@ -7,6 +7,9 @@
 # the deploy job, which runs no project code, can write to Pages. Actions are
 # pinned to a commit (the release named beside it), so a moved tag can't change
 # what runs.
+#
+# Publishing is off until the repository variable PUBLISH_PAGES is 'true'
+# (Settings > Secrets and variables > Actions > Variables).
 name: Publish to GitHub Pages
 
 on:
@@ -30,14 +33,14 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: node tools/build.js --no-zip
-      - if: github.event_name != 'pull_request'
+      - if: github.event_name != 'pull_request' && vars.PUBLISH_PAGES == 'true'
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: dist
 
   deploy:
     needs: build
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && vars.PUBLISH_PAGES == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write

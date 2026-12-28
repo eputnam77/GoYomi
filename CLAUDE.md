@@ -16,7 +16,7 @@ npm run build                           # dist/ plus dist/goyomi.zip (for itch.i
 
 To run from source, serve the repo root with any static HTTP server and open `index.html` (it loads `src/app.js` as a module; `file://` won't work). No build is needed. `window.dojo` in the console exposes state and test hooks (`dojo.play('E5')`, `dojo.newGame({ level: 3 })`, `dojo.failKata()`).
 
-CI (`.github/workflows/pages.yml`) tests and builds every PR; a push to `main` also deploys to GitHub Pages.
+CI (`.github/workflows/pages.yml`) tests and builds every PR; a push to `main` also deploys to GitHub Pages, but only when the repository variable `PUBLISH_PAGES` is `true` (currently off).
 
 Hooks in `.claude/hooks/` run the tests that cover a file after each Edit or Write (chosen by what the tests import), and the whole suite when Claude finishes if code changed. `app.js`, `view.js` and `sound.js` have no tests of their own, only the build and page checks, so check changes to them in the browser.
 
