@@ -24,7 +24,7 @@ each move, challenges mistakes, and remembers what to work on.
   capture, where the AI wants to play, which area is biggest. Then you choose a
   point. If it's a serious mistake the coach asks you to look again, without
   giving the answer, and you can always play it anyway. **Where do I start?**
-  narrows the board to three areas. It speaks (mute it or change its speed),
+  narrows the board to three areas. It can speak (off at first; press 🔇 to turn it on),
   remembers what you tend to miss, asks about that more, and ends each game
   with one thing to work on. **Coach guidance** in Settings turns it down or off.
 - **A coach that watches every move.** Win bar, expected score, and a grade

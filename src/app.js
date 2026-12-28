@@ -50,7 +50,7 @@ const DEFAULTS = {
   studyFromImport: false,    // study mode came from loading a game, not from New game
   coachFor: 'auto',
   guide: 'every',            // how much the coach says before a move (trainer.js GUIDES)
-  speak: true,
+  speak: false,
   speechRate: 1,
   sound: true,
   shortcuts: true,           // single-letter keyboard shortcuts (L, A, H, P…); can be turned off (WCAG 2.1.4)
@@ -1509,8 +1509,6 @@ function load() {
     if (!Number.isFinite(settings.komi)) settings.komi = DEFAULTS.komi;
     if (!GUIDES.some(o => o.key === settings.guide)) settings.guide = DEFAULTS.guide;
     if (!SPEECH_RATES.includes(settings.speechRate)) settings.speechRate = DEFAULTS.speechRate;
-    // Saved before the coach guided moves: its voice starts on, whatever the old announcements were set to.
-    if (d.settings && d.settings.guide === undefined) settings.speak = DEFAULTS.speak;
     game = Game.fromSGF(d.sgf);
     gameId = typeof d.gameId === 'string' && d.gameId ? d.gameId : String(Date.now());
     const list = v => Array.isArray(v) ? v : [];
