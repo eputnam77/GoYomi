@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(npm test)",
+      "Bash(npm run build)",
+      "Bash(node --test *)",
+      "PowerShell(npm test)",
+      "PowerShell(npm run build)",
+      "PowerShell(node --test *)"
+    ],
+    "deny": [
+      "Edit(/vendor/**)",
+      "Edit(/nets/**)",
+      "Read(/vendor/tf.js)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/test-after-edit.mjs"],
+            "timeout": 30,
+            "statusMessage": "Running related tests"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/test-on-stop.mjs"],
+            "timeout": 75,
+            "statusMessage": "Running all tests if code changed"
+          }
+        ]
+      }
+    ]
+  }
+}
