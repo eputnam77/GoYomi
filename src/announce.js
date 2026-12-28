@@ -46,7 +46,7 @@ function bestVoice() {
 }
 if (speechAvailable() && speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', () => { voice = undefined; });
 
-// Hands the synthesiser one utterance at a time, so the queue stays ours to edit.
+// Hands the synthesizer one utterance at a time, so the queue stays ours to edit.
 function next() {
   if (current || !queue.length) return;
   const item = current = queue.shift();
@@ -74,7 +74,7 @@ export function hush() {
 export function speak(text, cursor = false) {
   if (!speaking || !text) return;
   text = sayable(text);
-  // Some browsers lose onend: an idle synthesiser means nothing is really being spoken.
+  // Some browsers lose onend: an idle synthesizer means nothing is really being spoken.
   if (current && !speechSynthesis.speaking && !speechSynthesis.pending) current = null;
   if (cursor) {
     // A new cursor readout replaces older ones, waiting or being spoken; other announcements keep their place.

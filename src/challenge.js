@@ -82,7 +82,7 @@ export function recoveredNote(first, played, level, you) {
 export function openingAdvice({ board, depth, me }) {
   if (depth > 1) return '';
   const stones = groupsOf(board, me).length, theirs = groupsOf(board, 3 - me).length;
-  if (!stones && !theirs) return 'Your first move. On a small board the centre, E5, is the simplest strong start: it reaches every corner. The points around it, like E4 or D5, are good too. Stay off the outer two lines for now.';
+  if (!stones && !theirs) return 'Your first move. On a small board the center, E5, is the simplest strong start: it reaches every corner. The points around it, like E4 or D5, are good too. Stay off the outer two lines for now.';
   if (stones) return 'Your first move. Your handicap stones already hold the key points, so play between them: stay connected and claim the open area.';
   return 'Your first move. Take a big open area: leave a little space from their stones, and stay off the outer two lines for now.';
 }

@@ -65,7 +65,7 @@ test('network outputs match native KataGo on the reference positions', async () 
   assert.ok(mean.own < 1e-3, `mean ownership ${mean.own}`);
 });
 
-// Search from a list of [point name, colour] with the given side to move.
+// Search from a list of [point name, color] with the given side to move.
 async function search(stones, toPlay, visits, { komi = 7, moves = [] } = {}) {
   const { net } = await loadNet();
   const setup = stones.map(([s, c]) => [parsePt(s), c]);

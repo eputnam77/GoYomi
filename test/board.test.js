@@ -193,7 +193,7 @@ test('boardSymmetries finds the transforms that leave the position unchanged', (
   assert.equal(one.length, 1);
   assert.equal(ptName(one[0][parsePt('G7')]), 'G7');
   assert.equal(ptName(one[0][parsePt('C7')]), 'G3');
-  // Two black stones mirrored through the centre: half-turn and both diagonals.
+  // Two black stones mirrored through the center: half-turn and both diagonals.
   assert.equal(boardSymmetries(at('C3', 'G7')).length, 3);
   assert.equal(boardSymmetries(at('C3', 'D3')).length, 0);
 });

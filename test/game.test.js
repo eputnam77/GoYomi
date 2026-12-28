@@ -197,7 +197,7 @@ test('SGF: an invalid starting position is refused', () => {
   assert.equal(empties, 78);
 });
 
-// Every node's side to move is the other colour from the move that made it.
+// Every node's side to move is the other color from the move that made it.
 const alternates = g => {
   const bad = [], walk = n => { if (n.parent && n.board.toPlay !== 3 - n.color) bad.push(ptName(n.move)); n.children.forEach(walk); };
   walk(g.root);
@@ -218,7 +218,7 @@ test('SGF: the same player moving twice means the other passed, and no variation
   assert.deepEqual(alternates(h), []);
 });
 
-test('SGF: a same-colour variation doesn\'t change whose turn it is at the shared position', () => {
+test('SGF: a same-color variation doesn\'t change whose turn it is at the shared position', () => {
   const g = Game.fromSGF('(;GM[1]SZ[9];B[ee](;W[dd])(;B[cc]))');
   const e5 = g.root.children[0];
   assert.equal(e5.board.toPlay, WHITE);

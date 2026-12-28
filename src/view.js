@@ -174,7 +174,7 @@ export class BoardView {
       }
     }
     if (s.ownership && !s.dead) {
-      // Stones the coach thinks are dead get a small square of the owner's colour.
+      // Stones the coach thinks are dead get a small square of the owner's color.
       POINTS.forEach((p, i) => {
         const c = b.color[p], v = s.ownership[i];
         if ((c === BLACK && v < -0.4) || (c === WHITE && v > 0.4)) {

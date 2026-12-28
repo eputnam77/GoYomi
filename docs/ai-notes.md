@@ -46,7 +46,7 @@ The engine layer is in good shape and shouldn't be rebuilt. The weak points are 
 
 ### 3. Error handling
 
-- A search returns `null` whether it was cancelled, failed or given a bad position, so callers can't tell the player which.
+- A search returns `null` whether it was canceled, failed or given a bad position, so callers can't tell the player which.
 - `backends.js` discards the reason each graphics backend failed.
 - The main page has no handler for uncaught errors.
 
@@ -235,7 +235,7 @@ CI machines have no GPU, so use a low coach depth and wait on game state, not on
 
 **Recommendation:** Use a small set of failure kinds and keep recent events in memory. Nothing leaves the device.
 
-**Implementation:** Add `src/diagnostics.js`, a ring of about 200 entries: `{ time, level, area, kind, message }`. Suggested kinds are `cancelled`, `stalled`, `crashed`, `bad-position`, `load-failed` and `storage`. Record engine changes, backend failures, slow reads and caught errors. Have `chooseBackend` report why each backend failed. Add **Copy diagnostics** in Settings, including version, browser and backend. Leave moves out unless the player adds them.
+**Implementation:** Add `src/diagnostics.js`, a ring of about 200 entries: `{ time, level, area, kind, message }`. Suggested kinds are `canceled`, `stalled`, `crashed`, `bad-position`, `load-failed` and `storage`. Record engine changes, backend failures, slow reads and caught errors. Have `chooseBackend` report why each backend failed. Add **Copy diagnostics** in Settings, including version, browser and backend. Leave moves out unless the player adds them.
 
 **Affected files:** new `src/diagnostics.js`, `src/engine-client.js`, `src/katago/backends.js`, `src/katago-worker.js`, `src/app.js`, `index.html`
 
@@ -323,7 +323,7 @@ CI machines have no GPU, so use a low coach depth and wait on game state, not on
 
 **Recommendation:** Refuse early, with a clear message.
 
-**Implementation:** Refuse SGF files over 1 MB before reading them. In `buildPosition`, check that moves and colours are valid before using them.
+**Implementation:** Refuse SGF files over 1 MB before reading them. In `buildPosition`, check that moves and colors are valid before using them.
 
 **Affected files:** `src/app.js`, `src/recipe.js`, `test/engine-client.test.js`
 

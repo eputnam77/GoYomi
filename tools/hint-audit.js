@@ -94,7 +94,7 @@ if (!isMainThread) parentPort.on('message', async job => parentPort.postMessage(
 
 async function gen(path) {
   const n = +arg('games', 24), visits = +arg('visits', 400), base = +arg('seed', 1);
-  // Mostly the default level (Sprout), with its neighbours; mostly Black.
+  // Mostly the default level (Sprout), with its neighbors; mostly Black.
   const jobs = Array.from({ length: n }, (_, i) => ({ id: i, seed: base * 1000 + i, visits, every: +arg('every', 4), level: [2, 1, 2, 3][i % 4], human: i % 3 === 2 ? WHITE : BLACK }));
   const out = [], workers = Math.min(n, +arg('workers', Math.max(1, Math.floor(cpus().length * 0.75))));
   await Promise.all(Array.from({ length: workers }, () => new Promise((done, fail) => {

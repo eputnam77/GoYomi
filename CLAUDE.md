@@ -41,7 +41,7 @@ Files in `tools/` are standalone scripts with usage in their header comments. Af
 
 **Game record.** `game.js` keeps a tree of `GameNode`s, each with its own `Board` after the move. Coach data hangs on the nodes: `analysis`/`analysisDone` (read of this position), `after` (Map of move → read of the position after it), `reads` (threat and baseline), `grade`.
 
-**Two engines, one interface.** Both return the same results shape (`moves`, `blackWinrate`, `score`, `ownership`, …), and a cancelled or failed search resolves to `null`.
+**Two engines, one interface.** Both return the same results shape (`moves`, `blackWinrate`, `score`, `ownership`, …), and a canceled or failed search resolves to `null`.
 - KataGo (`src/katago/`, in `katago-worker.js`): the default. One worker and one network serve every engine; `scheduler.js` fills shared batches, with the AI's move prioritized over coach reads.
 - Built-in MCTS (`mcts.js`, in `engine-worker.js`): the fallback when KataGo fails or is slower than `MIN_RATE`, and selectable for the coach. Workers start lazily.
 

@@ -212,7 +212,7 @@ test('gradesMove: the player\'s moves, and AI moves only when asked', () => {
   assert.equal(gradesMove(b, BLACK, false), true);
   assert.equal(gradesMove(w, BLACK, false), false);
   assert.equal(gradesMove(w, BLACK, true), true);
-  assert.equal(gradesMove(w, 0, false), true, 'study mode: both colours');
+  assert.equal(gradesMove(w, 0, false), true, 'study mode: both colors');
   assert.equal(gradesMove(g.root, BLACK, true), false);
 });
 
@@ -253,7 +253,7 @@ test('workKey: a node\'s own read, a check read and a pre-read of the same posit
   assert.notEqual(workKey({ kind: 'root', node: g.root }), workKey({ kind: 'after', base: g.root, move: P('E5') }));
 });
 
-test('readRecipe: an after-read plays the child\'s colour when variations differ (imported SGFs)', () => {
+test('readRecipe: an after-read plays the child\'s color when variations differ (imported SGFs)', () => {
   const g = Game.fromSGF('(;GM[1]SZ[9];B[ee](;W[cc])(;B[gg]))');
   const ee = g.root.children[0], cc = ee.children.find(c => c.move === P('C7'));
   assert.equal(cc.color, WHITE);

@@ -7,13 +7,13 @@ import { BLACK, EMPTY, PASS, POINTS, D4, DIAG, N, ptX, ptY } from './board.js';
 import { ladderCapture, ladderThreat } from './ladder.js';
 
 const sign = c => c === BLACK ? 1 : -1;
-// Ownership of point p in a read, from colour c's side (+1: c owns it).
+// Ownership of point p in a read, from color c's side (+1: c owns it).
 export const ownOf = (an, p, c) => an.ownership[ptY(p) * N + ptX(p)] * sign(c);
 export const dist = (a, b) => Math.abs(ptX(a) - ptX(b)) + Math.abs(ptY(a) - ptY(b));
-// The board in nine 3×3 regions, row by row from the top left (4 is the centre).
+// The board in nine 3×3 regions, row by row from the top left (4 is the center).
 export const regionOf = p => ((ptY(p) / 3) | 0) * 3 + ((ptX(p) / 3) | 0);
 
-// How two chains of colour c that both touch the empty point p were already
+// How two chains of color c that both touch the empty point p were already
 // linked around it, so whichever gap the opponent takes the other connects:
 // 'diagonal' (the chains touch diagonally, the other point between them
 // empty), 'bamboo' (two parallel pairs with two gaps, p one of them) or null.
@@ -266,7 +266,7 @@ export function answerFacts(after, move, reads) {
 // (a gain far away is read noise, not what the move is for). By who owned the
 // area in reads.before: protects (the mover's), reduces (the opponent's), else
 // claims when the mover is expected to own it after the move, builds when not
-// yet: early on a move only works towards an area.
+// yet: early on a move only works toward an area.
 export function purposeFacts(move, mover, reads) {
   const an = reads.after, base = reads.baseline, pre = reads.before, out = [];
   if (!an || !base || !pre || move === PASS) return out;

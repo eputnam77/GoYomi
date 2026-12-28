@@ -11,7 +11,7 @@ export const S = 9, AREA = S * S, PASS_MOVE = AREA;
 export const EMPTY = 0, BLACK = 1, WHITE = 2;
 export const other = c => 3 - c;
 
-// Neighbour lists: NB[NS[p] .. NS[p] + NC[p]).
+// Neighbor lists: NB[NS[p] .. NS[p] + NC[p]).
 export const NS = new Int16Array(AREA), NC = new Int8Array(AREA), NB = new Int16Array(AREA * 4);
 {
   let k = 0;

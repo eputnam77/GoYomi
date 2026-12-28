@@ -14,7 +14,7 @@ import { regionOf } from './explain.js';
 // The built-in fields (playouts, temp, blunder) are the fallback where KataGo
 // can't run.
 export const LEVELS = [
-  { name: 'Pebble', blurb: 'Just learned the rules. Misses captures: practise capturing.', playouts: 50, temp: 1, blunder: 0.3, kata: { visits: 1, temp: 2, floor: 0.01, miss: 0.9, missFloor: 0.003, missTemp: 2 } },
+  { name: 'Pebble', blurb: 'Just learned the rules. Misses captures: practice capturing.', playouts: 50, temp: 1, blunder: 0.3, kata: { visits: 1, temp: 2, floor: 0.01, miss: 0.9, missFloor: 0.003, missTemp: 2 } },
   { name: 'Seedling', blurb: 'Plays sensible-looking moves, but misses a lot.', playouts: 220, temp: 1.2, blunder: 0.14, kata: { visits: 1, temp: 1.5, floor: 0.01, miss: 0.45, missFloor: 0.003, missTemp: 2 } },
   { name: 'Sprout', blurb: 'Knows the basics, still leaves weaknesses.', playouts: 400, temp: 1.5, blunder: 0.1, kata: { visits: 1, temp: 1.2, floor: 0.005, miss: 0.12 } },
   { name: 'Reed', blurb: 'Fights back and punishes obvious mistakes.', playouts: 650, temp: 1.8, blunder: 0.08, kata: { visits: 1, temp: 0.9, floor: 0.01, miss: 0.03 } },
@@ -233,7 +233,7 @@ function bestOf(an) {
   return { winrate: m.winrate, score: m.score * sign(an.toPlay), move: m.move };
 }
 
-// `ink`: the text colour on a grade's colour, whichever of dark or white
+// `ink`: the text color on a grade's color, whichever of dark or white
 // reads at 4.5:1 or better (white on the yellow was about 2:1).
 const DARK = '#1d1d1d';
 export const GRADES = {
@@ -319,7 +319,7 @@ export function gradeMove(before, after, move, check = null) {
 }
 
 // A second read that should happen before a grade is shown, as the move whose
-// resulting position to analyse (passed back to gradeMove as `check`), or null
+// resulting position to analyze (passed back to gradeMove as `check`), or null
 // when the grade can stand:
 // - the move is graded worse than the coach's choice: read after that choice too;
 // - the move is the coach's choice, but the position after it looks much worse
@@ -366,7 +366,7 @@ export function readRecipe(game, w) {
   if (w.kind === 'root') return game.recipe(w.node);
   if (w.kind === 'after') {
     const recipe = game.recipe(w.base);
-    // The child's own colour when it exists: imported SGFs can hold variations by either side.
+    // The child's own color when it exists: imported SGFs can hold variations by either side.
     const ch = w.base.children.find(c => c.move === w.move);
     recipe.moves = [...recipe.moves, [w.move, ch ? ch.color : w.base.board.toPlay]];
     // A second pass ends the game: read it played out, as Game.recipe does.

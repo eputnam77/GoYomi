@@ -20,7 +20,7 @@ test('a ladder on an empty board works', () => {
 });
 
 test('breakers on both ladder paths let the stones escape', () => {
-  // Black can chase towards the lower left (starting F5) or the upper right (starting E4).
+  // Black can chase toward the lower left (starting F5) or the upper right (starting E4).
   const one = Board.fromRows(withStones([1, 6, 'O']), BLACK);
   assert.ok(ladderThreat(one, pt(4, 4)), 'one breaker: the other direction still works');
   const both = Board.fromRows(withStones([1, 6, 'O'], [6, 2, 'O']), BLACK);

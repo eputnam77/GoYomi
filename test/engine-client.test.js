@@ -32,7 +32,7 @@ test('EnginePool: every worker failing settles with null', { timeout: 2000 }, as
   assert.equal(pool.busy, false);
 });
 
-test('EnginePool: a cancelled search settles with null', { timeout: 2000 }, async () => {
+test('EnginePool: a canceled search settles with null', { timeout: 2000 }, async () => {
   stubs.length = 0;
   const pool = new EnginePool('t', 2);
   const p = pool.search({}, { playouts: 100 });

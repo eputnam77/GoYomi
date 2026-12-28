@@ -1,4 +1,4 @@
-// Sound effects, synthesised with ZzFX (src/zzfx.js). No audio files.
+// Sound effects, synthesized with ZzFX (src/zzfx.js). No audio files.
 //
 // Each effect is a ZZFXSound, built once here at startup and played directly.
 // To tweak one, design it at https://killedbyapixel.github.io/ZzFX/ and paste

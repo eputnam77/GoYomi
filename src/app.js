@@ -27,7 +27,7 @@ const training = trainingStore(storage);
 const SPEECH_RATES = [0.8, 1, 1.2, 1.4];
 
 const TOGGLES = [
-  ['liberties', 'Liberties', 'Number of liberties (empty neighbours) of each group. 1 means atari.', 'L'],
+  ['liberties', 'Liberties', 'Number of liberties (empty neighbors) of each group. 1 means atari.', 'L'],
   ['atari', 'Atari alerts', 'Red rings on groups in atari, and a target on the point that captures or saves them.', 'A'],
   ['territory', 'Territory', 'Who the coach expects to own each point. A small square on a stone means it is probably dead.', 'T'],
   ['preview', 'Move preview', 'Hover a point: ✕ marks stones you would capture, orange rings show new ataris, the number is your stone\'s liberties.', 'V'],
@@ -64,7 +64,7 @@ let game = null;
 let gameId = '';             // tells games apart in what the coach remembers (training.js)
 let mode = 'play';           // 'play' | 'score'
 let scoring = null;          // { node, dead: Set, pending }
-let resigned = 0;            // colour that resigned
+let resigned = 0;            // color that resigned
 let hoverPt = null;
 let hoverByKey = false;      // hoverPt is the keyboard cursor, whose readout already says why a point can't be played
 let hintOn = false;
@@ -88,7 +88,7 @@ const COACHES = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2
 // A built-in engine whose workers start on its first search: KataGo is the
 // default, so usually they never do. Starting a worker can fail (a strict
 // content policy, say): then the page still works, and searches answer null as
-// a failed worker's do. Cancelling or asking `busy` never starts one.
+// a failed worker's do. Canceling or asking `busy` never starts one.
 let builtinFailed = false;
 function lazyEngine(make) {
   let e = null;
@@ -724,7 +724,7 @@ async function enterScoring(restored = false) {
       await kataSettled();
       if (scoring !== mine) return;
       an = await coach.search(game.recipe(node), { playouts: 8000, reportMs: 0 });
-      if (scoring !== mine) return; // left, or a newer count took over (and cancelled this search)
+      if (scoring !== mine) return; // left, or a newer count took over (and canceled this search)
       if (an) { node.analysis = preferUsefulMove(an); node.analysisDone = true; tryGrade(node); }
     }
     if (scoring !== mine) return;
@@ -989,10 +989,10 @@ function renderPlayers() {
 }
 
 function openingTip() {
-  if (!settings.human) return 'Study mode: you place stones for both colours. Turn on <b>Best moves</b> to compare your ideas with the coach.';
+  if (!settings.human) return 'Study mode: you place stones for both colors. Turn on <b>Best moves</b> to compare your ideas with the coach.';
   if (game.handicap && settings.human === BLACK) return `Handicap game: you start with ${game.handicap} stones and White moves first. Use your head start: build territory and stay connected.`;
   if (game.handicap) return `Handicap game: the AI starts with ${game.handicap} stones and you move first. You're behind, so be bold: settle a group of your own, then look for weak points between its stones.`;
-  if (settings.human === BLACK) return 'Welcome to the dojo! You are Black and move first. Click an intersection to place a stone. The centre (E5) or points like C3, G7, C7 or G3 are great starts. Take back any move with <kbd>U</kbd>.';
+  if (settings.human === BLACK) return 'Welcome to the dojo! You are Black and move first. Click an intersection to place a stone. The center (E5) or points like C3, G7, C7 or G3 are great starts. Take back any move with <kbd>U</kbd>.';
   return 'You are White. The AI moves first. White gets komi (bonus points) for going second.';
 }
 
@@ -1554,7 +1554,7 @@ function importSGF(text) {
     gameId = String(Date.now());
     trainer.reset();
     resetCoachHeight();
-    // The colour the player had, for New game to offer back: not study mode's 0
+    // The color the player had, for New game to offer back: not study mode's 0
     // when a game is loaded while another loaded one is on show.
     if (settings.human) settings.lastHuman = settings.human;
     settings.human = 0;
@@ -1562,7 +1562,7 @@ function importSGF(text) {
     mode = 'play'; scoring = null; resigned = 0; peek = null; armed = null;
     hintOn = false; locatePt = null; threat = null; scout.cancel();
     syncOptions();
-    flash('Game loaded in study mode (you play both colours). Step through it and watch the coach.');
+    flash('Game loaded in study mode (you play both colors). Step through it and watch the coach.');
     afterChange();
   } catch (e) {
     flash(`Could not load that SGF: ${e.message}`, 'bad');
@@ -1573,7 +1573,7 @@ function importSGF(text) {
 
 function openNewGame() {
   const dlg = $('#newGameDlg'), f = dlg.querySelector('form');
-  // After loading a game (study mode), offer the colour the player had before.
+  // After loading a game (study mode), offer the color the player had before.
   f.elements.color.value = String(settings.studyFromImport ? settings.lastHuman : settings.human);
   f.elements.level.value = String(ladderLevel()); // a finished game moves the ladder
   f.elements.handicap.value = String(settings.handicap);
@@ -1636,7 +1636,7 @@ function setupControls() {
   $('#optLevel').innerHTML = LEVELS.map((l, i) => `<option value="${i}">${i + 1} · ${l.name}</option>`).join('');
   $('#optLevel').onchange = e => { settings.level = +e.target.value; save(); render(); };
   $('#optCoach').onchange = e => {
-    // Cancelling the coach now would also cancel the dead-stone search.
+    // Canceling the coach now would also cancel the dead-stone search.
     if (scoring && scoring.pending) { e.target.value = String(settings.coachPlayouts); return; }
     settings.coachPlayouts = +e.target.value;
     // Re-read positions at the new depth.

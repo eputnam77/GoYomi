@@ -1,6 +1,6 @@
 // Fast 9x9 Go board used by both the game and the Monte-Carlo search.
 //
-// Points are indices into a padded (N+2)x(N+2) array so neighbours never
+// Points are indices into a padded (N+2)x(N+2) array so neighbors never
 // need bounds checks. Stones are grouped into chains stored as circular
 // linked lists. Each chain tracks *pseudo-liberties* (one per stone/empty
 // adjacency, duplicates allowed) plus their sum and sum of squares: a chain
@@ -65,7 +65,7 @@ export class Board {
     this.lastMove2 = PASS;
     this.passes = 0;
     this.moveCount = 0;
-    this.captures = [0, 0, 0]; // stones captured BY each colour
+    this.captures = [0, 0, 0]; // stones captured BY each color
     this.hashA = 0; this.hashB = 0;
     // Unordered list of empty points, for fast random move picks.
     this.empty = new Int16Array(N * N);
@@ -235,7 +235,7 @@ export class Board {
   }
 
   // Number of distinct liberties (capped at max) the chain at p would have
-  // after colour c plays there. Assumes p is empty.
+  // after color c plays there. Assumes p is empty.
   libsAfter(p, c, max = 2) {
     const color = this.color, mark = this.mark, head = this.head, next = this.next;
     const st = ++this.stamp, o = 3 - c;
@@ -299,7 +299,7 @@ export class Board {
     return sz >= minSize;
   }
 
-  // Single-point eye-like shape for c: all orthogonal neighbours are c (or edge)
+  // Single-point eye-like shape for c: all orthogonal neighbors are c (or edge)
   // and the diagonals don't make it a false eye.
   isEyeish(p, c) {
     const color = this.color;
@@ -317,7 +317,7 @@ export class Board {
   }
 
   // Area score (black minus white, no komi) of a position where every empty
-  // point is surrounded by one colour — i.e. the end of a playout.
+  // point is surrounded by one color — i.e. the end of a playout.
   playoutScore(owner) {
     const color = this.color;
     let s = 0;
@@ -336,7 +336,7 @@ export class Board {
     return s;
   }
 
-  // Tromp-Taylor area: stones plus empty regions reaching only one colour.
+  // Tromp-Taylor area: stones plus empty regions reaching only one color.
   // dead (optional Set of points) are treated as removed and credited to the other side.
   areaScore(dead) {
     const color = new Uint8Array(this.color);

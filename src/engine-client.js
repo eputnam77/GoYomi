@@ -124,7 +124,7 @@ export class EnginePool {
           if (onProgress) onProgress(mergeResults(latest.filter(Boolean)), false);
         },
       }));
-      // Settle once every engine has finished, failed or been cancelled: a
+      // Settle once every engine has finished, failed or been canceled: a
       // worker that dies must not leave the pool waiting forever.
       Promise.all(runs).then(results => {
         if (!live()) return;

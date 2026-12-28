@@ -115,7 +115,7 @@ test('describe: "Their idea" gives no careful-advice about the opponent\'s own s
   assert.deepEqual(describe(f, { level: 'improving', mover: WHITE, you: BLACK, intent: true }), []);
 });
 
-test('describe: empty triangles and first-line moves are only criticised when the grade agrees', () => {
+test('describe: empty triangles and first-line moves are only criticized when the grade agrees', () => {
   const flagged = level => ctx(level, { shown: { key: 'mistake', flagged: true } });
   const filled = [{ type: 'alreadyConnected' }, { type: 'emptyTriangle' }];
   assert.deepEqual(describe(filled, flagged('improving')), ['Your stones were already connected diagonally, so connecting here makes an empty triangle.']);
@@ -137,7 +137,7 @@ test('describe: empty triangles and first-line moves are only criticised when th
   assert.deepEqual(describe([{ type: 'shape', shape: 'open' }], ctx('beginner')), []);
 });
 
-test('describe: study mode names both colours', () => {
+test('describe: study mode names both colors', () => {
   const lines = describe([{ type: 'atari', double: false, stones: [P('G4')], trapped: null }], { level: 'beginner', mover: BLACK, you: 0 });
   assert.deepEqual(lines, ['Puts White\'s stone at G4 in atari: it has only 1 liberty left.']);
 });
@@ -264,12 +264,12 @@ test('hideAnswer: drops lines that name the answer (or a mirror image of it), ke
   assert.deepEqual(hideAnswer(lines, [P('C3'), P('F3')]), ['Leaves <b>2 stones</b> in atari.', 'Otherwise White would play <b>D7</b>.', 'Claims the D-file? No: D70 is not a point.']);
 });
 
-test('the coach calls the opponent "the AI" in games against it, and uses colours in study mode', () => {
+test('the coach calls the opponent "the AI" in games against it, and uses colors in study mode', () => {
   const atari = [{ type: 'atari', stones: [P('A1')] }];
   const vsAI = describe(atari, { level: 'beginner', mover: BLACK, you: BLACK }).join(' ');
   assert.match(vsAI, /the AI's stone at A1/);
   assert.doesNotMatch(vsAI, /White/);
-  assert.match(describe(atari, { level: 'beginner', mover: BLACK, you: 0 }).join(' '), /White's stone at A1/, 'study mode keeps colours');
+  assert.match(describe(atari, { level: 'beginner', mover: BLACK, you: 0 }).join(' '), /White's stone at A1/, 'study mode keeps colors');
 });
 
 test('strong wording names the right side when the AI\'s own move is described', () => {
@@ -291,7 +291,7 @@ test('mistakeLines: only the lines that say what went wrong', () => {
     ['The AI can answer at E5 with a double atari.', 'First-line moves are usually small this early in the game.']);
 });
 
-test('describe: an area the move only works towards "builds up" (from inside or out); no area line for a flagged move', () => {
+test('describe: an area the move only works toward "builds up" (from inside or out); no area line for a flagged move', () => {
   const f = [{ type: 'purpose', regions: [{ region: 6, kind: 'builds', points: 2 }], value: 11 }];
   assert.deepEqual(describe(f, ctx('improving')), ['It builds up the lower-left corner.']);
   assert.deepEqual(describe(f, ctx('beginner')), ['This builds up the bottom-left corner, a first step to owning it.']);

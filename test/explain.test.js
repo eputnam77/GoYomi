@@ -273,7 +273,7 @@ test('gote when the expected reply leaves the threat in place', () => {
 });
 
 test('a threat that was already there before the move is not credited to it', () => {
-  // G4 already had one liberty-short neighbour: Black could atari at G5 before G2 too.
+  // G4 already had one liberty-short neighbor: Black could atari at G5 before G2 too.
   const before = Board.fromRows(G3, BLACK), after = played(before, 'G2');
   const reads = { ...g3Reads([['G5', 4, [], 500]]), after: read(WHITE, { moves: [['G5']] }) };
   assert.deepEqual(threatFacts(before, after, P('G2'), BLACK, reads), []);

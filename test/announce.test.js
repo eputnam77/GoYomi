@@ -93,8 +93,8 @@ test('hush: a new move cuts off what is being said and what is waiting', async (
   announce('Coach: Good move. It claims the corner. It also makes eyes.');
   const old = spoken.at(-1);
   hush();
-  assert.equal(spoken.length, 0, 'cancelled');
-  old.onend(); // browsers end the cancelled utterance: the dropped sentences must not start
+  assert.equal(spoken.length, 0, 'canceled');
+  old.onend(); // browsers end the canceled utterance: the dropped sentences must not start
   assert.equal(spoken.length, 0);
   announce('You played E5.');
   announce('AI played F5.');

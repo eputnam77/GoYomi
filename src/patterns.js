@@ -1,6 +1,6 @@
 // 3x3 playout patterns (the classic MoGo set, as written up in Petr Baudis'
-// "michi"). Each pattern is centred on an empty point.
-//   X, O  stones of either colour (patterns are matched for both colours)
+// "michi"). Each pattern is centered on an empty point.
+//   X, O  stones of either color (patterns are matched for both colors)
 //   .     empty      #  off-board      ?  anything
 //   x     not X      o  not O
 import { W } from './board.js';
@@ -34,7 +34,7 @@ function wild(p) {
 }
 
 const VAL = { '.': 0, X: 1, O: 2, '#': 3 };
-// Neighbour order used for the code: NW N NE W E SW S SE.
+// Neighbor order used for the code: NW N NE W E SW S SE.
 const ORDER = [0, 1, 2, 3, 5, 6, 7, 8];
 function encode(p) {
   let code = 0;

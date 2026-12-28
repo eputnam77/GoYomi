@@ -59,7 +59,7 @@ export class KataSearch {
     this.snaps = h.slice(-3).map(e => snapshot(e.board));
     this.root = new Node(PASS_MOVE, 1);
     this.ownSum = new Float64Array(AREA);
-    this.center = null;     // score the dynamic score utility is centred on
+    this.center = null;     // score the dynamic score utility is centered on
     this.twins = new Map();
     this.work = this.board.clone();
     this.tmp = this.board.clone();
@@ -116,7 +116,7 @@ export class KataSearch {
     const { legal, banned } = this.legalMoves(b, hashes);
     const cur = snaps[snaps.length - 1];
     const tail = recent.slice(-6);
-    // Everything the inputs depend on: the recent moves with their colours (history
+    // Everything the inputs depend on: the recent moves with their colors (history
     // features) and the two boards before this one (ladder features), not just the stones.
     const prev = snaps[snaps.length - 2], prevPrev = snaps[snaps.length - 3];
     const key = `${b.hashA},${b.hashB},${b.toPlay},${cur.ko},${this.komi},${tail.map(m => m.move + ':' + m.color).join('.')},${prev ? prev.hash : ''},${prevPrev ? prevPrev.hash : ''}` +

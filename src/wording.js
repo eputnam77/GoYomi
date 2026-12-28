@@ -92,8 +92,8 @@ const colorName = c => c === BLACK ? 'Black' : 'White';
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const count = n => n === 1 ? '1 stone' : `${n} stones`;
 
-// Words for the players. ctx.you is the human's colour: the other side is "the
-// AI" (0 in study mode, when both sides are named by colour).
+// Words for the players. ctx.you is the human's color: the other side is "the
+// AI" (0 in study mode, when both sides are named by color).
 const other = (c, ctx) => ctx.you ? 'the AI' : colorName(c);
 function words(ctx) {
   const subj = c => c === ctx.you ? 'you' : other(c, ctx);
@@ -107,7 +107,7 @@ function words(ctx) {
 const REGION_NAMES = {
   beginner: ['top-left corner', 'top of the board', 'top-right corner', 'left side', 'middle', 'right side',
     'bottom-left corner', 'bottom of the board', 'bottom-right corner'],
-  other: ['upper-left corner', 'upper side', 'upper-right corner', 'left side', 'centre', 'right side',
+  other: ['upper-left corner', 'upper side', 'upper-right corner', 'left side', 'center', 'right side',
     'lower-left corner', 'lower side', 'lower-right corner'],
 };
 
@@ -198,7 +198,7 @@ const SHAPES = {
   contact: ['Attaches to an enemy stone (contact play).', 'Plays right next to an enemy stone. A fight can start here, so count liberties.'],
   // Blocking and playing in open space say nothing the board doesn't: no line.
   block: [],
-  extend: ['Extends solidly from its own stones.', 'Joins stones of the same colour. Stones joined along a line can\'t be cut apart.'],
+  extend: ['Extends solidly from its own stones.', 'Joins stones of the same color. Stones joined along a line can\'t be cut apart.'],
   diagonal: ['Diagonal move — flexible shape that is hard to cut.', 'A diagonal move: flexible and hard to cut.'],
   opening: ['Opening move staking out a big area.'],
   lowOpening: ['An opening move this low claims little space.'],
@@ -253,7 +253,7 @@ export function describe(facts, ctx) {
   const threat = find('threat'), init = find('initiative'), purpose = find('purpose');
   const dead = find('deadTarget'), capture = find('capture'), atari = find('atari');
   const sente = !!(init && init.sente);
-  // Lines that criticise the move wait for a grade that agrees (ctx.shown).
+  // Lines that criticize the move wait for a grade that agrees (ctx.shown).
   const flagged = !!(ctx.shown && ctx.shown.flagged);
   // A move with a tactical point isn't described by its shape.
   const tactical = !!(capture || atari || threat || find('rescue'));
@@ -443,12 +443,12 @@ export function atariWarnings(board, check, names) {
       // The AI's own stones on its turn: say what it can do, don't advise it.
       if (ko) out.push({ kind: 'warn', text: `${names.whose(t.color)} ${stones} in atari, and it can't run at ${lib} right now because of ko.` });
       else if (ladderCapture(board, t.stones[0])) out.push({ kind: 'warn', text: `${names.whose(t.color)} ${stones} in atari and can't escape: running at ${lib} leads to capture.` });
-      else out.push({ kind: 'warn', text: `${names.whose(t.color)} ${stones} in atari: the AI can run at ${lib}, or capture a neighbour.` });
+      else out.push({ kind: 'warn', text: `${names.whose(t.color)} ${stones} in atari: the AI can run at ${lib}, or capture a neighbor.` });
     } else if (t.color === me) {
       if (ko) out.push({ kind: 'warn', text: `${names.whose(t.color)} ${stones} in atari, and ${subj(me)} can't run at ${lib} right now because of ko.` });
       // Not "play elsewhere": right after a move elsewhere, that read as praise for it.
       else if (ladderCapture(board, t.stones[0])) out.push({ kind: 'warn', text: `${names.whose(t.color)} ${stones} in atari and can't escape: running at ${lib} only leads to capture (a ladder or a dead end) and loses more stones.` });
-      else out.push({ kind: 'warn', text: `${names.whose(t.color)} ${stones} in atari. Run at ${lib}, or capture a neighbour, to save ${n > 1 ? 'them' : 'it'}.` });
+      else out.push({ kind: 'warn', text: `${names.whose(t.color)} ${stones} in atari. Run at ${lib}, or capture a neighbor, to save ${n > 1 ? 'them' : 'it'}.` });
     } else if (ko) {
       const them = subj(t.color), does = them === 'you' ? 'don\'t' : 'doesn\'t';
       out.push({ kind: 'chance', text: `${names.whose(t.color)} ${stones} in atari, but ${subj(me)} can't capture at ${lib} right away because of ko. Play a strong move somewhere else first (a ko threat); if ${them} ${does} answer it, ${subj(me)} can take then.` });

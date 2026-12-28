@@ -13,7 +13,7 @@
 // --profile   imitate human players of a rank instead, e.g. rank_5k, rank_1d
 //             (needs --human-model b18c384nbt-humanv0.bin.gz; config default
 //             gtp_human5k_example.cfg next to katago.exe)
-// --games     number of games; colours alternate                default 10
+// --games     number of games; colors alternate                default 10
 // --jobs      games played in parallel (one process each)       default 1
 // --komi      komi for White                                    default 7
 // --sgf       write the games to this SGF file
@@ -112,7 +112,7 @@ const sharedEvaluator = async () => evaluatorOnce || (evaluatorOnce = new Evalua
 let opponent = null;
 
 async function playGame(index) {
-  const ours = index % 2 === 0 ? BLACK : WHITE; // alternate colours
+  const ours = index % 2 === 0 ? BLACK : WHITE; // alternate colors
   const lv = LEVELS[opts.level];
   seed((index + 1) * 7919);
   const gnu = opponent = opts.katago

@@ -86,7 +86,7 @@ function atariMovesAll(b, out) {
   }
 }
 
-// The 8 neighbours: orthogonal first, then diagonal.
+// The 8 neighbors: orthogonal first, then diagonal.
 const NB8 = Int32Array.from([...D4, ...DIAG]);
 
 // Empty points around the last move matching a 3x3 pattern.
@@ -190,7 +190,7 @@ function cfgDistances(b, from, maxDist) {
   dist[from] = 0;
   let frontier = [from];
   const spread = (list, d) => {
-    // Flood through same-colour stones at equal distance (0-cost edges).
+    // Flood through same-color stones at equal distance (0-cost edges).
     for (let i = 0; i < list.length; i++) {
       const p = list[i];
       if (color[p] !== BLACK && color[p] !== WHITE) continue;
@@ -395,7 +395,7 @@ export class Search {
         nd.v += nd.color === BLACK ? uB : 1 - uB;
         nd.scoreSum += score;
         if (nd.children) {
-          const toPlay = 3 - nd.color; // colour choosing among children
+          const toPlay = 3 - nd.color; // color choosing among children
           const u = toPlay === BLACK ? uB : 1 - uB;
           for (const ch of nd.children) {
             if (ch.move !== PASS && amaf[ch.move] === toPlay) { ch.an++; ch.aw += u; }
