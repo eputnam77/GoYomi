@@ -3,9 +3,10 @@
 import { BLACK, WHITE, EMPTY, PASS, POINTS, ptName } from './board.js';
 import { Game, reasonText, colorName } from './game.js';
 import { Engine, EnginePool, KataWorker, KataEngine, KataPool, MIN_RATE } from './engine-client.js';
-import { LEVELS, LEVEL_BATCH, nextLevel, keyMoments, skippedPoint, topChoices, earlyPass, chooseMove, chooseKataMove, shouldPass, estimateDead, gradeMove, reviewNeeded, entryFor, preferUsefulMove, readRecipe, workKey, gradesMove, GRADES, threats, describeScore, effort } from './coach.js';
+import { LEVELS, LEVEL_BATCH, nextLevel, keyMoments, skippedPoint, topChoices, earlyPass, chooseMove, chooseKataMove, shouldPass, estimateDead, entryFor, preferUsefulMove, readRecipe, workKey, gradesMove, GRADES, threats, describeScore, effort } from './coach.js';
+import { gradeFrom, hintsFor, hintNotes, hintCandidates } from './hints.js';
 import { boardFacts, cachedFacts } from './explain.js';
-import { COACH_FOR, resolveLevel, gradeLabel, levelGrade, verdict, describe, describeNote, atariWarnings, ignoreNote, hintReason, regionName, hideAnswer, mistakeLines, missedLine } from './wording.js';
+import { COACH_FOR, resolveLevel, gradeLabel, levelGrade, verdict, describe, describeNote, atariWarnings, ignoreNote, betterLine, regionName, hideAnswer, mistakeLines, missedLine } from './wording.js';
 import { BoardView } from './view.js';
 import { linkPoints, pointReadout, movePhrase, plainText, positionPhrase, resultPhrase } from './access.js';
 import { initAnnouncer, announce, speak, hush, setSpeech, setSpeechRate, repeatLast, speechAvailable } from './announce.js';
@@ -13,7 +14,7 @@ import { renderGraph } from './graph.js';
 import { safeStorage } from './storage.js';
 import { createTrainer, GUIDES } from './trainer.js';
 import { trainingStore, reviewOf } from './training.js';
-import { trainerHtml, reviewHtml } from './panel.js';
+import { trainerHtml, reviewHtml, hintHtml } from './panel.js';
 import { stoneSound, playSound, setSoundEnabled, SOUNDS, ZZFXSound } from './sound.js';
 
 const $ = s => document.querySelector(s);
@@ -31,7 +32,7 @@ const TOGGLES = [
   ['territory', 'Territory', 'Who the coach expects to own each point. A small square on a stone means it is probably dead.', 'T'],
   ['preview', 'Move preview', 'Hover a point: ✕ marks stones you would capture, orange rings show new ataris, the number is your stone\'s liberties.', 'V'],
   ['feedback', 'Grade moves', 'After every move the coach says how good it was and what it would have played.', 'G'],
-  ['hints', 'Best moves', 'Always show the coach\'s favourite moves with win % and point lead. Press H for a one-off hint instead.', 'B'],
+  ['hints', 'Best moves', 'Always show the moves the coach likes, and why. Press H for a one-off hint instead.', 'B'],
   ['numbers', 'Move numbers', 'Show the order the stones were played in.', 'N'],
 ];
 
@@ -552,8 +553,12 @@ function explainWork(node, out) {
 function preWork(node, out) {
   if (!node.analysisDone || mode !== 'play' || resigned || game.isOver(node)) return;
   if (aiColor() && node.board.toPlay === aiColor()) return;
-  for (const m of node.analysis.moves.filter(x => x.move !== PASS).slice(0, 3)) {
-    if (!node.after || !node.after.has(m.move)) out.push({ kind: 'after', base: node, move: m.move });
+  const showing = hintsShown(node);
+  // What the best moves gain is measured against passing.
+  if (showing && node.parent && !(node.reads && node.reads.threat)) out.push({ kind: 'threat', node });
+  const list = hintCandidates(node.analysis);
+  for (const m of showing ? list : list.slice(0, 3)) {
+    if (!readAfter(node, m.move)) out.push({ kind: 'after', base: node, move: m.move });
   }
 }
 
@@ -648,15 +653,10 @@ function stopCoach() {
 function tryGrade(node) {
   const parent = node.parent;
   if (!parent || node.grade || !isGraded(node) || !parent.analysisDone || !node.analysisDone) return;
-  let g = gradeMove(parent.analysis, node.analysis, node.move);
-  const other = reviewNeeded(g, parent.analysis);
-  if (other != null) {
-    const an = checkRead(node, other);
-    if (!an) { node.checkMove = other; return; }
-    g = gradeMove(parent.analysis, node.analysis, node.move, { move: other, analysis: an });
-  }
+  const { grade, need } = gradeFrom(parent.analysis, node.move, m => m === node.move ? node.analysis : checkRead(node, m));
+  if (need != null) { node.checkMove = need; return; }
   node.checkMove = null;
-  node.grade = g;
+  node.grade = grade;
   announceGrade(node);
 }
 
@@ -674,6 +674,7 @@ function gradeSpeech(node) {
   const all = describe(facts, { level, mover: node.color, you: settings.human, shown });
   const skip = skipLine(node, shown);
   if (skip) all.push(skip);
+  all.push(...whyBetter(node, shown));
   const lines = puzzle(node, shown) ? hideAnswer(all, answerPoints(node)) : all;
   lines.push(...trainer.notesFor(node));
   const said = puzzle(node, shown) ? 'There was something better here. Can you find it?'
@@ -884,7 +885,7 @@ function renderTrainer() {
   document.body.classList.toggle('hide-score', !el.hidden && trainer.hidesScore);
   $('#btnMute').textContent = settings.speak ? '🔊' : '🔇';
   $('#btnMute').setAttribute('aria-pressed', String(settings.speak));
-  if (!el.hidden) setHTML($('#trainerBody'), linkPoints(trainerHtml(trainer, { board: node.board, depth: node.depth, me: settings.human })));
+  if (!el.hidden) setHTML($('#trainerBody'), linkPoints(trainerHtml(trainer, { board: node.board, depth: node.depth, me: settings.human, hints: hintInfo(node), hintsOn: hintOn, hintsAlways: settings.show.hints })));
 }
 
 function moveNumbers(node) {
@@ -894,21 +895,6 @@ function moveNumbers(node) {
   for (const n of path) if (n.move !== PASS) map.set(n.move, n.depth);
   for (const p of [...map.keys()]) if (node.board.color[p] === EMPTY) map.delete(p);
   return map;
-}
-
-function hintList(an) {
-  const ms = an.moves.filter(m => m.move !== PASS);
-  if (!ms.length) return [];
-  const top = ms[0];
-  const sgn = an.toPlay === BLACK ? 1 : -1;
-  return ms.filter(m => m.visits >= Math.max(8, top.visits * 0.06)).slice(0, 6).flatMap((m, rank) => {
-    const loss = top.winrate - m.winrate;
-    const color = rank === 0 ? '#2f9e61' : loss < 0.04 ? '#3b82c4' : loss < 0.1 ? '#b8901c' : '#cf6a1d';
-    const lead = m.score * sgn;
-    const hint = { rank, color, label: `${Math.round(m.winrate * 100)}%`, sub: `${lead >= 0 ? '+' : ''}${lead.toFixed(1)}` };
-    // Mirror images on a symmetric board are the same move: mark them all.
-    return [m.move, ...(m.twins || [])].map(move => ({ ...hint, move }));
-  });
 }
 
 function hoverInfo() {
@@ -937,17 +923,19 @@ function hintsShown(node) {
     && !(aiColor() && !resigned && node.board.toPlay === aiColor() && node.children.length === 0);
 }
 
-// Why the top hint is worth playing, when it has a tactical point (cached).
-function hintWhy(node) {
+// The best moves on show for this position, [] when they're off or not ready.
+const hintsOf = node => hintsShown(node)
+  ? hintsFor({ an: node.analysis, done: node.analysisDone, board: node.board, read: m => readAfter(node, m), level: coachLevel() }) : [];
+
+// What to say beside them: { text, notes }, notes being why each is worth playing. Null when they're off.
+function hintInfo(node) {
   if (!hintsShown(node)) return null;
-  const top = node.analysis.moves.find(m => m.move !== PASS);
-  if (!top) return null;
-  // The wording depends on the coach level and who "you" are, as well as the move.
-  const key = `${top.move}:${coachLevel()}:${settings.human}`;
-  if (!node.hintWhy || node.hintWhy.key !== key) {
-    node.hintWhy = { key, text: hintReason(node.board, top.move, { level: coachLevel(), you: settings.human }) };
-  }
-  return node.hintWhy.text;
+  const list = hintsOf(node), top = node.analysis.moves[0];
+  if (!list.length) return { text: node.analysisDone && top && top.move === PASS ? 'Nothing left to gain: the coach would pass.' : 'Reading the board. The best moves will show in a moment.', notes: [] };
+  const text = !node.analysisDone ? 'Still reading: this is my first choice so far.'
+    : list.some(h => h.rank) ? `Green is my first choice. The blue ones are good too${coachLevel() === 'beginner' ? '' : ': the number is how many points they give up'}.` : hintCandidates(node.analysis).some(m => !readAfter(node, m.move)) ? 'Green is my first choice. I\'m still checking the others.' : 'Green is my first choice. The other moves I looked at give more away.';
+  const notes = hintNotes(list, { an: node.analysis, board: node.board, read: m => readAfter(node, m), baseline: node.reads && node.reads.threat, level: coachLevel(), you: settings.human });
+  return { text, notes };
 }
 
 function renderBoard() {
@@ -972,7 +960,7 @@ function renderBoard() {
   const hintsVisible = hintsShown(node);
   if (hintsVisible) node.helped = true; // the best moves were on show here: a good move isn't "found" alone
   if (hintsVisible) {
-    s.hints = hintList(an);
+    s.hints = hintsOf(node);
     const m = hoverPt !== null && an.moves.find(x => x.move === hoverPt);
     if (m && m.pv) s.pv = pvStones(b.toPlay, [m.move, ...m.pv]);
   }
@@ -1071,9 +1059,10 @@ function renderCoach() {
     if (act === 'retry') retry(target);
     if (act === 'reveal') reveal(target);
   };
-  const why = hintWhy(node);
-  $('#hintWhy').hidden = !why;
-  setHTML($('#hintWhy'), why ? linkPoints(why) : '');
+  // Beside the board while the coaching panel is up, here otherwise.
+  const info = guided() ? null : hintInfo(node);
+  $('#hintWhy').hidden = !info;
+  setHTML($('#hintWhy'), info ? linkPoints(hintHtml(info)) : '');
 
   // Live warnings about the position on the board.
   const b = node.board;
@@ -1188,6 +1177,15 @@ function ignoreLine(node) {
   return ignoreNote(node.board, node.move, node.analysis, coachLevel());
 }
 
+// Under a flagged move: why the coach's move was better, once it has been read.
+function whyBetter(node, shown) {
+  const g = node.grade;
+  if (!g || !shown || !shown.flagged || g.bestMove === PASS) return [];
+  const line = betterLine(node.parent.board, g.bestMove, { level: coachLevel(), you: settings.human,
+    reads: { before: node.parent.analysis, after: checkRead(node, g.bestMove), baseline: node.reads && node.reads.baseline, played: node.analysis } });
+  return line ? [line] : [];
+}
+
 // Find it yourself: the player's Mistake or Blunder against the AI, with the
 // coach's move hidden until they ask (Show answer) or find a good move.
 const puzzle = (node, shown) => settings.findYourself && !!settings.human && node.color === settings.human
@@ -1249,6 +1247,7 @@ function moveEntry(node) {
   if (missed != null) all.unshift(missedLine(missed, ctx));
   const skip = g && ctx.shown && skipLine(node, ctx.shown);
   if (skip) all.push(skip);
+  all.push(...whyBetter(node, ctx.shown));
   const lines = g && ctx.shown && puzzle(node, ctx.shown) ? hideAnswer(all, answerPoints(node)) : all;
   if (settings.coach && !(node.reads && node.reads.threat && node.reads.baseline)) lines.push('<span class="muted">Reading the idea behind this move…</span>');
   return wrap(html + list(lines));
@@ -1631,6 +1630,7 @@ function setupControls() {
     const key = e.target.dataset.key;
     if (!key) return;
     settings.show[key] = e.target.checked;
+    scheduleCoach();
     save(); render();
   });
   $('#optLevel').innerHTML = LEVELS.map((l, i) => `<option value="${i}">${i + 1} · ${l.name}</option>`).join('');
@@ -1733,12 +1733,13 @@ function setupControls() {
     hintOn = !hintOn;
     const an = game.current.analysis;
     if (hintOn && !an) flash('The coach is still reading this position…');
+    scheduleCoach(); // the moves on show are read first
     render();
     // Screen readers and speech hear the hints too (mirror images named once).
     if (hintOn && an) {
-      const names = [...new Map(hintList(an).map(h => [h.rank, ptName(h.move)])).values()];
-      const why = hintWhy(game.current);
-      announce((names.length ? `Best moves: ${names[0]} (best)${names.length > 1 ? ', then ' + names.slice(1).join(', ') : ''}.` : 'No hints here.') + (why ? ` ${plainText(why)}` : ''));
+      const names = [...new Map(hintsOf(game.current).map(h => [h.rank, ptName(h.move)])).values()];
+      const info = hintInfo(game.current);
+      announce((names.length ? `Best moves: ${names[0]} (best)${names.length > 1 ? ', then ' + names.slice(1).join(', ') : ''}.` : info ? info.text : 'No hints here.') + (info ? ` ${plainText(info.notes.join(' '))}` : ''));
     }
   };
   $('#btnAI').onclick = () => aiMove(true, true);
@@ -1786,6 +1787,7 @@ function setupControls() {
     else if (toggleKey[k]) {
       const key = toggleKey[k] === 'best' ? 'hints' : toggleKey[k];
       settings.show[key] = !settings.show[key];
+      scheduleCoach(); // best moves on show are read first
       syncOptions(); save(); render();
     } else return;
     e.preventDefault();

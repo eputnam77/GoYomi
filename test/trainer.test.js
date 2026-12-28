@@ -324,6 +324,8 @@ test('panel: every stage has text, and "Play it anyway" is there after a challen
   h.setReads('A9', 12);
   h.trainer.sync();
   assert.match(html(), /Your move/);
+  assert.match(html(), /Give me a clue/);
+  assert.match(html(), /A clue shows where to look/, 'the two kinds of help are told apart');
   h.trainer.click(P('A9'));
   assert.match(html(), /Play A9 anyway/);
   assert.doesNotMatch(html(), /\bE7\b/);

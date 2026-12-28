@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BLACK, WHITE, parsePt } from '../src/board.js';
-import { resolveLevel, levelGrade, verdict, describe, describeNote, atariWarnings, ignoreNote, hintReason, regionName, hideAnswer, mistakeLines, missedLine } from '../src/wording.js';
+import { resolveLevel, levelGrade, verdict, describe, describeNote, atariWarnings, ignoreNote, whyMove, betterLine, regionName, hideAnswer, mistakeLines, missedLine } from '../src/wording.js';
 import { Game } from '../src/game.js';
 
 const P = parsePt;
@@ -55,8 +55,8 @@ test('describe: the G3 example at each level', () => {
   assert.deepEqual(describe(G3_FACTS, ctx('beginner')), [
     'Puts the AI\'s stone at G4 in atari: it has only 1 liberty left.',
     'The AI has to save it.',
-    'After the AI answers, this protects the bottom of the board.',
-    'The AI wanted to play here too.',
+    'After the AI answers, this protects the bottom of the board. Left alone, the AI could take some of it.',
+    'The AI wanted to play here too, so it matters to both sides.',
   ]);
   assert.deepEqual(describe(G3_FACTS, ctx('improving')), [
     'Threatens to capture the AI\'s stone at G4.',
@@ -155,7 +155,7 @@ test('describe: regions of the same kind share one verb', () => {
     'It claims the upper side and the upper-left corner.',
     'It secures your right side and upper-right corner.',
   ]);
-  assert.equal(describe([f[0]], ctx('beginner'))[0], 'This claims the top of the board and the top-left corner.');
+  assert.equal(describe([f[0]], ctx('beginner'))[0], 'This claims the top of the board and the top-left corner, which should now be yours.');
 });
 
 test('verdict: a flagged move that keeps the score is about win chance', () => {
@@ -234,11 +234,28 @@ test('ignoreNote: silent when the best reply is near, a pass, or the player is i
   assert.equal(ignoreNote(at.board, P('B2'), read('G7'), 'beginner'), null, 'atari');
 });
 
-test('hintReason: a tactical point in words, nothing for plain shape', () => {
+test('whyMove: a tactical point in words, nothing for plain shape', () => {
   const g = afterAI('A2 A1 B2 J9'); // Black to move; B1 captures A1
-  assert.match(hintReason(g.board, P('B1'), { level: 'beginner', you: BLACK }), /^B1: Captures 1 stone/);
+  assert.match(whyMove(g.board, P('B1'), { level: 'beginner', you: BLACK }), /^Captures 1 stone/);
   const empty = new Game();
-  assert.equal(hintReason(empty.board, P('E5'), { level: 'beginner', you: BLACK }), null);
+  assert.equal(whyMove(empty.board, P('E5'), { level: 'beginner', you: BLACK }), null);
+});
+
+test('betterLine: names what the better move does, or the area it keeps, or stays silent', () => {
+  const g = afterAI('A2 A1 B2 J9'), flat = v => ({ ownership: new Array(81).fill(v), score: 0, moves: [] });
+  const line = (best, reads) => betterLine(g.board, P(best), { level: 'beginner', you: BLACK, reads });
+  assert.match(line('B1', { after: flat(0) }), /^Why B1 is better: captures 1 stone/);
+  const corner = flat(0);
+  corner.ownership = corner.ownership.map((o, i) => i % 9 < 3 && i < 27 ? 0.5 : 0);
+  assert.equal(line('E5', { after: corner, played: flat(0) }), 'Why E5 is better: you would keep more of the top-left corner.');
+  assert.equal(line('E5', { after: flat(0), played: flat(0) }), null);
+  assert.equal(line('B1', {}), null, 'nothing before the better move has been read');
+});
+
+test('verdict: a mistake in a won game says that a high win chance is no contradiction', () => {
+  const g = { grade: 'mistake', ptLoss: 6, wrLoss: 0.01, move: P('A1'), bestMove: P('E5'), winrate: 0.96 }, shown = { flagged: true };
+  assert.match(verdict(g, 'beginner', shown), /still winning, but this gives away points/);
+  assert.doesNotMatch(verdict({ ...g, winrate: 0.5 }, 'beginner', shown), /still winning/);
 });
 
 test('hideAnswer: drops lines that name the answer (or a mirror image of it), keeps the rest', () => {
@@ -277,7 +294,7 @@ test('mistakeLines: only the lines that say what went wrong', () => {
 test('describe: an area the move only works towards "builds up" (from inside or out); no area line for a flagged move', () => {
   const f = [{ type: 'purpose', regions: [{ region: 6, kind: 'builds', points: 2 }], value: 11 }];
   assert.deepEqual(describe(f, ctx('improving')), ['It builds up the lower-left corner.']);
-  assert.deepEqual(describe(f, ctx('beginner')), ['This builds up the bottom-left corner.']);
+  assert.deepEqual(describe(f, ctx('beginner')), ['This builds up the bottom-left corner, a first step to owning it.']);
   assert.deepEqual(describe(f, ctx('strong')), ['It builds up the lower-left corner (+11).'], 'points only for strong players');
   assert.deepEqual(describe(f, ctx('improving', { shown: { key: 'mistake', flagged: true } })), [], 'no praise under a Mistake');
 });

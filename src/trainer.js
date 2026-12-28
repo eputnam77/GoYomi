@@ -3,7 +3,8 @@
 // remembers how it went. The app passes in what it needs, so this has no DOM
 // and can be tested in node.
 import { PASS, ptName } from './board.js';
-import { gradeMove, reviewNeeded, effort } from './coach.js';
+import { effort } from './coach.js';
+import { gradeFrom } from './hints.js';
 import { pickQuestions, groupAt, gradeVerify, gradePurpose } from './questions.js';
 import { priceMove, shouldChallenge, buildChallenge, recoveredNote, startingAreas, openingAdvice, MAX_CHALLENGES } from './challenge.js';
 import { initialTurn, turnReducer, currentQuestion, canPropose, isAsking } from './turn.js';
@@ -69,7 +70,7 @@ export function createTrainer(app, { random = Math.random, now = () => Date.now(
     if (stage === 'choosing' && !quiet) nudgeTimer = later(() => {
       if (turn.areas) return;
       nudge = true;
-      if (nudged !== app.gameId()) app.announce('Take your time. If you\'re not sure, ask me where to start.');
+      if (nudged !== app.gameId()) app.announce('Take your time. If you\'re not sure, ask me for a clue.');
       nudged = app.gameId(); // said once a game, shown every time
       app.render();
     }, NUDGE_MS);
@@ -93,15 +94,9 @@ export function createTrainer(app, { random = Math.random, now = () => Date.now(
     need = null;
     const node = app.node(), move = turn.proposal;
     if (turn.stage !== 'checking' || node.id !== turn.node || !node.analysisDone) return;
+    const { grade, need: other } = gradeFrom(node.analysis, move, m => app.read(node, m));
+    if (other != null) { if (other !== move) need = other; return; } // read next: whoever called schedules it
     const after = app.read(node, move);
-    if (!after) return;
-    let grade = gradeMove(node.analysis, after, move);
-    const other = reviewNeeded(grade, node.analysis);
-    if (other != null) {
-      const analysis = app.read(node, other);
-      if (!analysis) { need = other; return; } // read next: whoever called schedules it
-      grade = gradeMove(node.analysis, after, move, { move: other, analysis });
-    }
     const level = app.level(), priced = grade && priceMove({ board: node.board, move, grade, reads: { before: node.analysis, after }, level });
     const attempt = turn.attempts.length + 1;
     const challenge = attempt <= MAX_CHALLENGES && shouldChallenge(priced) ? buildChallenge({ check: priced, board: node.board, level, attempt }) : null;
@@ -195,7 +190,7 @@ export function createTrainer(app, { random = Math.random, now = () => Date.now(
       if (!r.ok) { app.illegal(r.reason); return; }
       act({ type: 'PROPOSED', move: p });
     },
-    askWhere() { act({ type: 'HELPED', areas: turn.areas || startingAreas(context()) }); if (turn.areas) app.announce(`Take a look at three areas. ${turn.areas.map(a => `The ${a.name}: ${a.fact}.`).join(' ')}`); },
+    askWhere() { act({ type: 'HELPED', areas: turn.areas || startingAreas(context()) }); if (turn.areas) app.announce(`One of these areas has the best move. ${turn.areas.map(a => `The ${a.name}: ${a.fact}.`).join(' ')}`); },
     // The move on the table, put back. False when there is none.
     withdraw() {
       if (turn.stage !== 'after' && turn.stage !== 'checking') return false;

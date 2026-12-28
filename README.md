@@ -21,10 +21,10 @@ each move, challenges mistakes, and remembers what to work on.
   Play Black, White, or both sides in study mode.
 - **A coach that thinks with you before you move.** Before most moves it asks
   one to three short questions: which groups are in danger, what you can
-  capture, where the AI wants to play, which area is biggest. Then you choose a
+  capture, where the AI wants to play, which area matters most. Then you choose a
   point. If it's a serious mistake the coach asks you to look again, without
-  giving the answer, and you can always play it anyway. **Where do I start?**
-  narrows the board to three areas. It can speak (off at first; press 🔇 to turn it on),
+  giving the answer, and you can always play it anyway. **Give me a clue**
+  narrows the board to three areas; **Show best moves** gives the answer, and why. It can speak (off at first; press 🔇 to turn it on),
   remembers what you tend to miss, asks about that more, and ends each game
   with one thing to work on. **Coach guidance** in Settings turns it down or off.
 - **A coach that watches every move.** Win bar, expected score, and a grade
@@ -45,8 +45,8 @@ each move, challenges mistakes, and remembers what to work on.
   Screen readers hear every move, the coach's comments, hints and warnings,
   and the **Coach's voice** reads them aloud. Hover any
   point the coach mentions to see where it is on the board.
-- **Hints when you want them.** Ask for the best moves and why the top one
-  matters, or press **Their idea** to see what your opponent is planning and
+- **Hints when you want them.** Ask for the best moves and why each one
+  is good (a move shown here is never then graded a mistake), or press **Their idea** to see what your opponent is planning and
   what ignoring it costs.
 - **See the board like a stronger player.** Overlays for liberties, atari
   alerts, territory, move preview and move numbers.

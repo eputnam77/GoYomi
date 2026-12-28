@@ -56,11 +56,11 @@ function diagnose(check, board, level) {
   next.play(grade.bestMove);
   const better = boardFacts(board, next, grade.bestMove), hit = better.find(f => f.type === 'capture' || f.type === 'atari'), save = better.find(f => f.type === 'rescue');
   if (save) return { step: 'safety', ask: `Before you play ${at}: are all your groups safe right now?`, point: `Look again at your ${stonesAt(save.stones)}.`, show: save.stones };
-  if (hit) return { step: 'attack', ask: `Before you play ${at}: which of the AI's groups are short of liberties?`, point: `Look at the AI's ${stonesAt(hit.stones)}. What can you do there?`, show: hit.stones };
+  if (hit) return { step: 'attack', ask: `Before you play ${at}: do any of the AI's stones have only 1 or 2 liberties left?`, point: `Look at the AI's ${stonesAt(hit.stones)}. What can you do there?`, show: hit.stones };
   if (whereBetter(move, grade.bestMove) === 'here') {
-    return { step: 'verify', ask: `${at} is in a good area. If you play there, how will the AI answer?`, point: 'Right area, but a nearby point does the job better. Which one is hardest for the AI to answer?', show: [move] };
+    return { step: 'verify', ask: `${at} is in a good area. If you play there, how will the AI answer?`, point: 'Right area, but a point close by works better. Look one or two steps away.', show: [move] };
   }
-  return { step: 'big', ask: `Before you play ${at}: is this the biggest area on the board?`, point: `There is something bigger around the ${regionName(grade.bestMove, level)}.`, show: [], region: regionOf(grade.bestMove) };
+  return { step: 'big', ask: `Before you play ${at}: could you gain more in another part of the board?`, point: `There is more to gain around the ${regionName(grade.bestMove, level)}.`, show: [], region: regionOf(grade.bestMove) };
 }
 
 // attempt: 1 asks a question, 2 points at the problem.
@@ -87,7 +87,7 @@ export function openingAdvice({ board, depth, me }) {
   return 'Your first move. Take a big open area: leave a little space from their stones, and stay off the outer two lines for now.';
 }
 
-// ------------------------------------------------------------------ where do I start?
+// ------------------------------------------------------------------ a clue: where to look
 
 // Always this many areas when possible, so the number says nothing either.
 const AREAS = 3;

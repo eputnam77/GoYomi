@@ -16,19 +16,26 @@ function question(q, turn) {
     ...(q.choices || []).map((c, i) => button('choose', c.label, { id: i })),
     turn.draft.length ? button('submit', 'That\'s all', { primary: true }) : q.none && button('none', q.none),
     button('skip', 'Skip'),
-    turn.stage === 'asking' && button('where', 'Where do I start?'),
+    turn.stage === 'asking' && button('where', 'Give me a clue'),
   ]);
 }
 
 function areaList(areas) {
-  return areas ? `<div class="tr-areas"><p>Look at these areas. One of them has the move I like best.</p><ul class="explain">${areas.map(a => `<li><b>${a.name[0].toUpperCase()}${a.name.slice(1)}</b>: ${a.fact}.</li>`).join('')}</ul></div>` : '';
+  return areas ? `<div class="tr-areas"><p>The best move is in one of these areas. Look there first, then choose a point.</p><ul class="explain">${areas.map(a => `<li><b>${a.name[0].toUpperCase()}${a.name.slice(1)}</b>: ${a.fact}.</li>`).join('')}</ul></div>` : '';
 }
 
-// trainer: trainer.js. ctx: { board, depth, me } of the position on show.
+// The two kinds of help, smaller one first.
+const HELP = 'A clue shows where to look. Best moves shows the answer.';
+const best = ctx => !ctx.hintsAlways && button('hint', ctx.hintsOn ? 'Hide best moves' : 'Show best moves');
+// ctx.hints: { text, notes } while the best moves are on the board.
+export const hintHtml = h => `<div class="tr-hints"><p class="small">${h.text}</p>${h.notes.length ? `<ul class="explain">${h.notes.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}</div>`;
+const hints = ctx => ctx.hints ? hintHtml(ctx.hints) : '';
+
+// trainer: trainer.js. ctx: { board, depth, me, hints, hintsOn, hintsAlways } of the position on show.
 export function trainerHtml(trainer, ctx) {
   const { turn, question: q } = trainer, at = turn.proposal == null ? '' : ptName(turn.proposal);
   const response = turn.response ? `<p class="tr-response ${turn.response.result}">${turn.response.text}</p>` : '';
-  const where = canAskWhere(turn) && !turn.areas && button('where', 'Where do I start?', { primary: trainer.nudge });
+  const where = canAskWhere(turn) && !turn.areas && button('where', 'Give me a clue', { primary: trainer.nudge });
   switch (turn.stage) {
     case 'waiting': return ask('The AI is playing.') + help('Watch where it goes, and ask yourself what it wants there.');
     case 'reading': return ask('Look over the whole board.') + help('I\'m reading the position. You can also just play.');
@@ -38,12 +45,12 @@ export function trainerHtml(trainer, ctx) {
       const opening = trainer.quiet ? '' : openingAdvice(ctx), focus = opening && trainer.focus;
       const text = trainer.quiet ? 'Trying a different move? I\'ll check it before it\'s played.' : opening || 'Your move.';
       return response + ask(text) + (focus ? `<p class="tr-focus"><b>This game, work on: ${focus.name}.</b> ${focus.habit}</p>` : '') + areaList(turn.areas)
-        + (trainer.nudge && !turn.areas ? help('Take your time. If you\'re not sure, I can help you find a place to look.') : '')
-        + actions([where, button('hint', 'Show best moves')]);
+        + (trainer.nudge && !turn.areas ? help('Take your time. If you\'re not sure, ask for a clue.') : '')
+        + hints(ctx) + actions([where, best(ctx)]) + (where && !ctx.hints ? help(HELP) : '');
     }
     case 'checking': return ask(`Checking ${at}…`) + actions([button('insist', 'Play it now'), button('withdraw', 'Take it back')]);
     case 'challenged': return `<div class="tr-challenge">${ask(turn.challenge.text)}</div>` + help('Choose another point, or play it anyway.') + areaList(turn.areas)
-      + actions([button('insist', `Play ${at} anyway`), where, button('hint', 'Show best moves')]);
+      + hints(ctx) + actions([button('insist', `Play ${at} anyway`), where, best(ctx)]);
     default: return ask(`Playing ${at}.`);
   }
 }

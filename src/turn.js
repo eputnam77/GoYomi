@@ -21,7 +21,7 @@ export const initialTurn = Object.freeze({
   response: null,      // { result, text } about the last answer
   answers: [],         // { step, result }
   expected: null,      // { question, answer } from the 'after' question: judged once played
-  areas: null,         // "Where do I start?", kept as the record of asking
+  areas: null,         // "Give me a clue", kept as the record of asking
   proposal: null,      // the move on the table
   attempts: [],        // checked proposals, the first choice first
   challenge: null,

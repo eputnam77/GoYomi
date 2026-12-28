@@ -243,7 +243,7 @@ export class BoardView {
       for (const h of s.hints) {
         if (h.move === PASS) continue;
         hints += `<g class="hint"><circle cx="${X(h.move)}" cy="${Y(h.move)}" r="42" fill="${h.color}" fill-opacity="0.9" stroke="${h.rank === 0 ? '#fff6cc' : '#fff'}" stroke-width="${h.rank === 0 ? 8 : 3}"/>` +
-          `<text x="${X(h.move)}" y="${Y(h.move) - 6}" class="hint-main">${h.label}</text>` +
+          `<text x="${X(h.move)}" y="${Y(h.move) - (h.sub ? 6 : 0)}" class="hint-main">${h.label}</text>` +
           `<text x="${X(h.move)}" y="${Y(h.move) + 22}" class="hint-sub">${h.sub}</text></g>`;
       }
     }

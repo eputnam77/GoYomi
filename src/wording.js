@@ -5,7 +5,7 @@
 import { BLACK, WHITE, PASS, D4, N, pt, ptName, ptX, ptY } from './board.js';
 import { GRADES, threats } from './coach.js';
 import { ladderCapture } from './ladder.js';
-import { boardFacts, regionOf, dist } from './explain.js';
+import { boardFacts, purposeFacts, regionOf, dist } from './explain.js';
 
 export const COACH_FOR = [
   { key: 'auto', label: 'Match AI strength' },
@@ -75,7 +75,11 @@ export function verdict(g, level, shown) {
   const where = whereBetter(g.move, g.bestMove);
   const place = where === 'here' ? ', the better move here' : '';
   const area = where === 'elsewhere' ? ` The bigger move was in another area: the ${regionName(g.bestMove, level)}.` : '';
-  if (level === 'beginner') return passed ? 'The coach would have <b>passed</b>.' : `The coach would have played ${best}${place}.${area}`;
+  if (level === 'beginner') {
+    // A high win chance and a mistake aren't a contradiction: say so.
+    const winning = g.winrate >= 0.9 ? ' You\'re still winning, but this gives away points you could have kept.' : '';
+    return (passed ? 'The coach would have <b>passed</b>.' : `The coach would have played ${best}${place}.${area}`) + winning;
+  }
   if (g.ptLoss < 0.5) {
     return level === 'strong' ? `Keeps about the same score as ${best}, but the win chance drops ${Math.round(g.wrLoss * 100)}%.`
       : `About the same score as ${best}, but riskier.`;
@@ -152,13 +156,30 @@ export function hideAnswer(lines, points) {
 // Why a hinted move is worth playing, when it has a tactical point: captures,
 // saves, ataris, connects or cuts. Null for plain shape, which says little.
 const HINT_FACTS = new Set(['capture', 'rescue', 'atari', 'connect', 'separates']);
-export function hintReason(board, move, ctx) {
-  if (move === PASS) return null;
+// With ctx.reads (before, after, baseline: see explain.js) also what area it gains.
+export function whyMove(board, move, ctx) {
+  if (move === PASS || !board.isLegal(move)) return null;
   const after = board.clone();
   after.play(move);
   const facts = boardFacts(board, after, move).filter(f => HINT_FACTS.has(f.type));
-  const line = facts.length ? describe(facts, { level: ctx.level, you: ctx.you, mover: board.toPlay, intent: true })[0] : null;
-  return line ? `${ptName(move)}: ${line}` : null;
+  if (ctx.reads) facts.push(...purposeFacts(move, board.toPlay, ctx.reads));
+  return describe(facts, { level: ctx.level, you: ctx.you, mover: board.toPlay, intent: true }).slice(0, 2).join(' ') || null;
+}
+
+// Under a flagged move: what the coach's move does that the played one doesn't.
+// reads: { before, after (the read after the coach's move), baseline, played
+// (the read after the played move) }. Null when the reads show no clear reason.
+export function betterLine(board, best, ctx) {
+  if (best === PASS || !ctx.reads.after) return null;
+  const why = whyMove(board, best, ctx), at = ptName(best);
+  if (why) return `Why ${at} is better: ${why[0].toLowerCase()}${why.slice(1)}`;
+  if (!ctx.reads.played) return null;
+  // Otherwise the area where the two moves differ most.
+  const s = board.toPlay === BLACK ? 1 : -1, gain = new Array(9).fill(0);
+  ctx.reads.after.ownership.forEach((o, i) => { gain[((i / 27) | 0) * 3 + (((i % 9) / 3) | 0)] += (o - ctx.reads.played.ownership[i]) * s; });
+  const r = gain.indexOf(Math.max(...gain)), w = words(ctx);
+  if (gain[r] < 1) return null;
+  return `Why ${at} is better: ${w.subj(board.toPlay)} would keep more of the ${REGION_NAMES[ctx.level === 'beginner' ? 'beginner' : 'other'][r]}.`;
 }
 
 // One verb for regions of the same kind: "claims the upper side and the upper-left corner".
@@ -174,10 +195,10 @@ function regionPhrase(regions, level, w, mover) {
 }
 
 const SHAPES = {
-  contact: ['Attaches to an enemy stone (contact play).', 'Plays right next to an enemy stone.'],
+  contact: ['Attaches to an enemy stone (contact play).', 'Plays right next to an enemy stone. A fight can start here, so count liberties.'],
   // Blocking and playing in open space say nothing the board doesn't: no line.
   block: [],
-  extend: ['Extends solidly from its own stones.'],
+  extend: ['Extends solidly from its own stones.', 'Joins stones of the same colour. Stones joined along a line can\'t be cut apart.'],
   diagonal: ['Diagonal move — flexible shape that is hard to cut.', 'A diagonal move: flexible and hard to cut.'],
   opening: ['Opening move staking out a big area.'],
   lowOpening: ['An opening move this low claims little space.'],
@@ -284,7 +305,7 @@ export function describe(facts, ctx) {
           : `${cap(w.stones(opp, f.stones))} ${was} already dead: attacking ${it} gains little.`);
         break;
       }
-      case 'connect': out.push(`Connects ${f.groups} groups into one.`); break;
+      case 'connect': out.push(`Connects ${f.groups} groups into one.${B ? ' Joined stones share liberties, so they are harder to capture.' : ''}`); break;
       case 'alreadyConnected': {
         if (!ctx.shown || tactical) break; // a needless connection or a solid one depends on the grade
         const bamboo = f.via === 'bamboo';
@@ -361,7 +382,9 @@ export function describe(facts, ctx) {
         // The value is against passing, which only strong players read as a move's size.
         const size = S && f.value >= 2 ? ` (+${Math.round(f.value)})` : '';
         const answered = sente && init.reply !== PASS;
-        if (B) out.push(answered ? `After ${w.subj(opp)} ${w.verb(opp, 'answer', 'answers')}, this ${what}.` : `This ${what}.`);
+        // What the area word means for the player, in plain words.
+        const so = !B || kinds.length > 1 ? '' : { protects: `. Left alone, ${w.subj(opp)} could take some of it`, builds: ', a first step to owning it', claims: `, which should now be ${mover === ctx.you ? 'yours' : `${w.poss(mover)}`}`, reduces: '' }[kinds[0]];
+        if (B) out.push(answered ? `After ${w.subj(opp)} ${w.verb(opp, 'answer', 'answers')}, this ${what}${so}.` : `This ${what}${so}.`);
         else if (S) out.push(answered ? `After ${ptName(init.reply)} it ${what}${size}.` : `It ${what}${size}.`);
         else out.push(answered
           ? `Once ${w.subj(opp)} ${w.verb(opp, 'answer', 'answers')} at ${ptName(init.reply)}, it ${what}${size}, and ${w.subj(mover)} ${w.verb(mover, 'get', 'gets')} to play elsewhere next (sente).`
@@ -370,7 +393,7 @@ export function describe(facts, ctx) {
       }
       case 'otherwise':
         // The opponent's own best move was this same point (purposeFacts): a key point for both.
-        out.push(S ? `${cap(w.poss(opp))} key point too.` : `${cap(w.subj(opp))} wanted to play here too.`);
+        out.push(S ? `${cap(w.poss(opp))} key point too.` : `${cap(w.subj(opp))} wanted to play here too${B ? ', so it matters to both sides' : ''}.`);
         break;
     }
   }

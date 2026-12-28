@@ -333,3 +333,4 @@ menu { display: flex; justify-content: flex-end; gap: 8px; padding: 0; margin: 1
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .stone.vanish { display: none; }
 }
+.tr-hints p { margin: 8px 0 4px; }

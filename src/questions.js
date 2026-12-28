@@ -106,16 +106,16 @@ const best = an => an && an.moves && an.moves[0] || null;
 
 const builders = {
   safety: ctx => groupsOf(ctx.board, ctx.me).length ? {
-    kind: 'groups', input: 'groups', color: ctx.me, none: 'None',
-    text: 'Which of your groups are in danger?',
-    help: 'Tap each group you would lose if you played somewhere else now.',
+    kind: 'groups', input: 'groups', color: ctx.me, none: 'None, they\'re safe',
+    text: 'Are any of your stones in danger?',
+    help: 'If you played somewhere else now, could the AI capture them? Tap the ones it could. Stones joined along the lines count as one group.',
     groups: groupData(ctx, ctx.me, 'your'), targets: endangered(ctx).map(g => g.id),
   } : null,
 
   attack: ctx => groupsOf(ctx.board, 3 - ctx.me).length ? {
-    kind: 'groups', input: 'groups', color: 3 - ctx.me, none: 'None',
-    text: 'Which of the AI\'s groups can you capture?',
-    help: 'Tap each one you could take now, or chase down with ataris.',
+    kind: 'groups', input: 'groups', color: 3 - ctx.me, none: 'None right now',
+    text: 'Can you capture any of the AI\'s stones?',
+    help: 'Tap stones with only 1 liberty left, or stones that can\'t get away if you chase them. A liberty is an empty point right beside them.',
     groups: groupData(ctx, 3 - ctx.me, 'the AI\'s'), targets: targets(ctx).map(g => g.id),
   } : null,
 
@@ -131,6 +131,7 @@ const builders = {
     return {
       kind: 'liberties', input: 'choice', show: g.stones, libs: g.libs, name, answer: g.libs.length,
       text: `How many liberties do ${name} have?`,
+      help: 'They\'re circled on the board. Count the empty points right beside them, along the lines. Diagonals don\'t count.',
       choices: [1, 2, 3, 4, 5, 6].map(n => ({ value: n, label: String(n) })),
     };
   },
@@ -146,8 +147,8 @@ const builders = {
     const why = describe(boardFacts(passed, after, top.move), { level: ctx.level, mover: 3 - ctx.me, you: ctx.me, intent: true })[0] || '';
     return {
       kind: 'plan', input: 'point', none: 'Nothing worrying',
-      text: 'If the AI could move again right now, where would it play?',
-      help: 'Tap the point. Nothing is played.',
+      text: 'If you skipped this turn, where would the AI play?',
+      help: 'Look for your weakest stones, or a big empty area. Tap one point. This is only a guess: nothing is played.',
       points: [...new Set([top.move, ...topChoices(ctx.threat)])], why, urgent: endangered(ctx).length > 0,
     };
   },
@@ -164,8 +165,9 @@ const builders = {
     }
     return {
       kind: 'big', input: 'point', none: 'Nothing: I would pass',
-      text: ctx.depth < 8 ? 'Which part of the board is biggest right now?' : 'Where is the biggest move left?',
-      help: 'Tap anywhere in that area. Nothing is played.',
+      text: 'Which area matters most right now?',
+      help: ctx.depth < 8 ? 'Look for the widest empty space. Tap anywhere in it. Nothing is played.'
+        : 'Look for stones that could be captured, or a border that is still open. Tap anywhere near it. Nothing is played.',
       points, loss, pass: top.move === PASS, area: top.move === PASS ? '' : regionName(top.move, ctx.level),
       open: POINTS.filter((p, i) => ctx.board.color[p] === EMPTY && Math.abs(ctx.analysis.ownership[i]) < 0.5).length,
     };
@@ -173,8 +175,8 @@ const builders = {
 
   count: ctx => ctx.analysis && ctx.depth >= 10 ? {
     kind: 'count', input: 'choice', lead: ctx.analysis.score * sign(ctx.me), hidesScore: true,
-    text: 'Who is ahead right now?',
-    help: 'Count each side\'s stones and the points they surround, then add White\'s komi.',
+    text: 'Who do you think is ahead?',
+    help: 'A rough guess is fine. Count each side\'s stones and the empty points they surround. White also gets a few extra points (komi) for going second.',
     choices: [{ value: 'me', label: 'I am' }, { value: 'even', label: 'It\'s close' }, { value: 'ai', label: 'The AI is' }],
   } : null,
 };
@@ -189,13 +191,13 @@ export function buildQuestion(step, ctx) {
 // Asked once a move is on the table, and answered for only after it's played:
 // saying more before that would say how good the move is.
 export function afterQuestion(step, move) {
-  const text = `You want ${ptName(move)}.`;
   if (step === 'verify') {
     return { step, kind: 'verify', input: 'point', none: 'Somewhere else', move,
-      text: `${text} Where will the AI answer?`, help: 'Tap the point you expect. You\'ll see after your move.' };
+      text: `If you play ${ptName(move)}, where will the AI play next?`, help: 'Tap the point you expect. I\'ll tell you if you were right after your move.' };
   }
-  return { step: 'purpose', kind: 'purpose', input: 'choice', move, text: `${text} What is it for?`,
-    choices: [{ value: 'territory', label: 'Territory' }, { value: 'protect', label: 'Protect' }, { value: 'attack', label: 'Attack' },
+  return { step: 'purpose', kind: 'purpose', input: 'choice', move, text: `What do you want ${ptName(move)} to do?`,
+    help: 'Pick the main reason. "Not sure" is fine.',
+    choices: [{ value: 'territory', label: 'Take area' }, { value: 'protect', label: 'Protect my stones' }, { value: 'attack', label: 'Attack' },
       { value: 'link', label: 'Connect or cut' }, { value: 'unsure', label: 'Not sure' }] };
 }
 

@@ -22,7 +22,7 @@ Hooks in `.claude/hooks/` run the tests that cover a file after each Edit or Wri
 
 The project's `Explore` agent runs on Haiku: good for finding code, but read the lines it cites before editing based on them.
 
-Files in `tools/` are standalone scripts with usage in their header comments. After changing AI levels or grading, measure rather than guess: `tools/levels.js` (level vs level), `tools/gnugo-match.js` (vs GNU Go/KataGo), `tools/coach-audit.js` (grade accuracy against a deep oracle; caches in gitignored `local/`), `tools/explain-demo.js` (prints coach wording for a self-play game).
+Files in `tools/` are standalone scripts with usage in their header comments. After changing AI levels or grading, measure rather than guess: `tools/levels.js` (level vs level), `tools/gnugo-match.js` (vs GNU Go/KataGo), `tools/coach-audit.js` (grade accuracy against a deep oracle; caches in gitignored `local/`), `tools/hint-audit.js` (best moves vs the grade they then get, and every question and reason the coach gives), `tools/explain-demo.js` (prints coach wording for a self-play game).
 
 ## Build constraints on source code
 
@@ -53,10 +53,12 @@ Files in `tools/` are standalone scripts with usage in their header comments. Af
 3. `explain.js` produces facts about the move as plain data. Facts whose reads aren't ready are left out.
 4. `wording.js` turns grades and facts into sentences for the audience level (`beginner`, `improving`, `strong`). Keep analysis in `explain.js` and phrasing in `wording.js`.
 
+**Best moves** (`hints.js`): a hint is graded with `gradeFrom`, the same function and `after` reads that grade it once played, so a move on show can't then be called a mistake. `preWork()` reads the candidates ahead; until a move's read is in, it shows only if it is clearly fine. Labels say how good the move is, not the win chance alone (in a won game every move wins 95%). Measure with `tools/hint-audit.js`.
+
 **Coached turn** (before the player's move; `settings.guide`: `every`, `key`, `stop`, `off`). The aim is full games in which the learner thinks first: no puzzles or drills.
 - `turn.js` is a pure reducer (reading → asking → choosing → after → checking → challenged → playing). Events carry the position's node id, so late ones are ignored.
 - `trainer.js` runs it on the live game and is given everything it needs by `app.js`, including `read()` and `play()`; `trainer.work()` puts its reads near the front of `coachQueue()`. A proposed move is graded from the same `after` reads as a played one, so the check and the grade agree.
-- `questions.js` builds, picks and judges questions; `challenge.js` words challenges and "Where do I start?"; `training.js` stores one row per turn and derives weights, focus and review from them; `panel.js` is the HTML.
+- `questions.js` builds, picks and judges questions; `challenge.js` words challenges and "Give me a clue" (three areas to look at); `training.js` stores one row per turn and derives weights, focus and review from them; `panel.js` is the HTML.
 - Rules to keep: an answer is `wrong` only when the board or a read proves it, otherwise `advice`; nothing said before the move names the best move; while `trainer.asking`, overlays, warnings and notes that would give the answer away stay hidden; the player can always skip or play anyway.
 
 **AI levels.** `LEVELS` in `coach.js` has a KataGo recipe per level (`kata`: visits, temperature, miss rate) used by `chooseKataMove`, plus built-in fallback fields used by `chooseMove`. The values are calibrated by self-play.
