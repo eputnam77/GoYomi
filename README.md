@@ -4,9 +4,13 @@ Learn Go by playing. 9×9 games against an AI that scales from almost random
 to genuinely strong, with a coach that grades every move, explains what
 happened, and shows you what it would have played.
 
-## ▶ [Play GoYomi in your browser](https://killedbyapixel.github.io/GoYomi/)
+## ▶ [Play GoYomi in your browser](https://eputnam77.github.io/GoYomi/)
 
-🎬 [Watch the trailer](https://www.youtube.com/watch?v=wnoOzaIg9Cs)
+This is a modified version of [GoYomi](https://github.com/KilledByAPixel/GoYomi)
+by Frank Force. Changes since December 2026: a coach that asks questions before
+each move, challenges mistakes, and remembers what to work on.
+
+🎬 [Watch the original game's trailer](https://www.youtube.com/watch?v=wnoOzaIg9Cs)
 
 ![GoYomi: a game in progress with the coach panel and game graph](social.png)
 

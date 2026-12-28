@@ -335,3 +335,14 @@ test('recovered note: nothing to say when the second choice was as bad', () => {
   assert.equal(ptName(check.move), 'H8');
   assert.equal(PASS, -1);
 });
+
+test('training memory: damaged rows are dropped, and the good ones still count', () => {
+  const good = { id: 'g|2', game: 'g', depth: 2, at: 5, first: { move: 40, grade: 'mistake', loss: 4 }, played: null, tries: 1, missed: 'safety', helped: false, answers: [{ step: 'safety', result: 'wrong' }] };
+  const bad = [null, 7, 'x', [], {}, { ...good, answers: [null] }, { ...good, answers: [{}] }, { ...good, answers: null }, { ...good, first: 'x' },
+    { ...good, first: {} }, { ...good, played: 3 }, { ...good, missed: {} }, { ...good, at: null }, { ...good, game: 1 }];
+  const s = trainingStore({ getItem: () => JSON.stringify([...bad, good]), setItem() {} });
+  assert.deepEqual(s.rows, [good]);
+  assert.ok(missWeights(s.rows).safety > 1);
+  assert.equal(focusFor(s.rows, 'next').step, 'safety');
+  assert.equal(reviewOf(s.rows, 'g').mistakes, 1);
+});

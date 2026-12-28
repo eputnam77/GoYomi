@@ -128,6 +128,8 @@ Suggested order: P0-1 first, so everything after it goes through the gate. Then 
 
 #### P0-2: Validate training memory completely
 
+**Status:** Validation done 2026-12-28, with tests.
+
 **Problem:** A malformed row stops the app from starting (R1).
 
 **Recommendation:** Check every field that is read, drop bad rows, and never let memory block play.

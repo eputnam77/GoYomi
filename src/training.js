@@ -7,7 +7,13 @@ const KEY = 'goYomi.training.v1';
 const KEPT = 900;    // rows stored: about thirty games
 const RECENT = 80;   // turns that count as "lately": about three games
 
-const isRow = r => !!r && typeof r.id === 'string' && typeof r.game === 'string' && Array.isArray(r.answers);
+// Every field read below is checked: a damaged row is dropped, or it would stop
+// the game from starting each time the page opens.
+const isObject = v => !!v && typeof v === 'object';
+const isChoice = c => c == null || (isObject(c) && typeof c.grade === 'string');
+const isRow = r => isObject(r) && typeof r.id === 'string' && typeof r.game === 'string' && Number.isFinite(r.at)
+  && isChoice(r.first) && isChoice(r.played) && (r.missed == null || typeof r.missed === 'string')
+  && Array.isArray(r.answers) && r.answers.every(a => isObject(a) && typeof a.step === 'string' && typeof a.result === 'string');
 
 // storage: storage.js safeStorage. A full or blocked one only forgets.
 export function trainingStore(storage) {
