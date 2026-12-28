@@ -1,5 +1,5 @@
 # Tests and builds every push and pull request; publishes the game to GitHub
-# Pages on a push to master: runs the tests, builds the site with
+# Pages on a push to main: runs the tests, builds the site with
 # tools/build.js (bundled code, every file stamped with a version), and
 # deploys it. Needs Settings > Pages > Source: "GitHub Actions".
 #
@@ -11,7 +11,7 @@ name: Publish to GitHub Pages
 
 on:
   push:
-    branches: [master]
+    branches: [main]
   pull_request:
   workflow_dispatch: # a "Run workflow" button on the Actions tab
 
