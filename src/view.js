@@ -224,6 +224,21 @@ export class BoardView {
 
     // ---- hints and expected continuations
     let hints = '';
+    // The coach's questions: areas to look at, groups picked, stones pointed out.
+    for (const r of s.areas || []) {
+      // Less room on the outer sides, so the edge stays clear of the coordinates.
+      const c = r % 3, d = (r / 3) | 0, out = 26, inn = 46;
+      const x = M + c * 3 * CELL - (c ? inn : out), y = M + d * 3 * CELL - (d ? inn : out);
+      const w = 2 * CELL + (c === 1 ? 2 * inn : inn + out), h = 2 * CELL + (d === 1 ? 2 * inn : inn + out);
+      hints += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="22" fill="${BLUE}" fill-opacity="0.12" stroke="${BLUE}" stroke-width="5" stroke-dasharray="18 12"/>`;
+    }
+    for (const [list, color] of [[s.picked, BLUE], [s.look, ORANGE]]) {
+      for (const p of list || []) hints += `<circle cx="${X(p)}" cy="${Y(p)}" r="${R + 3}" fill="none" stroke="${color}" stroke-width="10"/>`;
+    }
+    if (s.proposal != null && b.color[s.proposal] === EMPTY) {
+      hints += `<circle cx="${X(s.proposal)}" cy="${Y(s.proposal)}" r="${R}" fill="url(#${b.toPlay === BLACK ? 'gB' : 'gW'})" opacity="0.7"/>` +
+        `<circle cx="${X(s.proposal)}" cy="${Y(s.proposal)}" r="${R + 3}" fill="none" stroke="${BLUE}" stroke-width="7" stroke-dasharray="14 9"/>`;
+    }
     if (s.hints) {
       for (const h of s.hints) {
         if (h.move === PASS) continue;

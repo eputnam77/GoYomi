@@ -15,6 +15,14 @@ happened, and shows you what it would have played.
 - **An opponent at your level.** Nine AI levels from Pebble to Phoenix, all
   played by KataGo's neural network, plus handicap stones and komi. Win and your next game is a level up; lose and it steps down.
   Play Black, White, or both sides in study mode.
+- **A coach that thinks with you before you move.** Before most moves it asks
+  one to three short questions: which groups are in danger, what you can
+  capture, where the AI wants to play, which area is biggest. Then you choose a
+  point. If it's a serious mistake the coach asks you to look again, without
+  giving the answer, and you can always play it anyway. **Where do I start?**
+  narrows the board to three areas. It speaks (mute it or change its speed),
+  remembers what you tend to miss, asks about that more, and ends each game
+  with one thing to work on. **Coach guidance** in Settings turns it down or off.
 - **A coach that watches every move.** Win bar, expected score, and a grade
   for each move with a plain-language reason. It runs KataGo's neural
   network right in your browser. Set **Coach explains for** to
@@ -31,7 +39,7 @@ happened, and shows you what it would have played.
   without a mouse or without seeing the board. Tab to the board and play
   with the arrow keys and Enter; every point you move to is described.
   Screen readers hear every move, the coach's comments, hints and warnings,
-  or turn on **Speak announcements** to have them read aloud. Hover any
+  and the **Coach's voice** reads them aloud. Hover any
   point the coach mentions to see where it is on the board.
 - **Hints when you want them.** Ask for the best moves and why the top one
   matters, or press **Their idea** to see what your opponent is planning and

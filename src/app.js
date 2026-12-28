@@ -2,15 +2,18 @@
 // engine and the board view together.
 import { BLACK, WHITE, EMPTY, PASS, POINTS, ptName } from './board.js';
 import { Game, reasonText, colorName } from './game.js';
-import { Engine, EnginePool, KataWorker, KataEngine, KataPool, MIN_RATE, effort } from './engine-client.js';
-import { LEVELS, LEVEL_BATCH, nextLevel, keyMoments, skippedPoint, topChoices, earlyPass, chooseMove, chooseKataMove, shouldPass, estimateDead, gradeMove, reviewNeeded, entryFor, preferUsefulMove, readRecipe, workKey, gradesMove, GRADES, threats, describeScore } from './coach.js';
+import { Engine, EnginePool, KataWorker, KataEngine, KataPool, MIN_RATE } from './engine-client.js';
+import { LEVELS, LEVEL_BATCH, nextLevel, keyMoments, skippedPoint, topChoices, earlyPass, chooseMove, chooseKataMove, shouldPass, estimateDead, gradeMove, reviewNeeded, entryFor, preferUsefulMove, readRecipe, workKey, gradesMove, GRADES, threats, describeScore, effort } from './coach.js';
 import { boardFacts, cachedFacts } from './explain.js';
 import { COACH_FOR, resolveLevel, gradeLabel, levelGrade, verdict, describe, describeNote, atariWarnings, ignoreNote, hintReason, regionName, hideAnswer, mistakeLines, missedLine } from './wording.js';
 import { BoardView } from './view.js';
 import { linkPoints, pointReadout, movePhrase, plainText, positionPhrase, resultPhrase } from './access.js';
-import { initAnnouncer, announce, speak, hush, setSpeech, repeatLast, speechAvailable } from './announce.js';
+import { initAnnouncer, announce, speak, hush, setSpeech, setSpeechRate, repeatLast, speechAvailable } from './announce.js';
 import { renderGraph } from './graph.js';
 import { safeStorage } from './storage.js';
+import { createTrainer, GUIDES } from './trainer.js';
+import { trainingStore, reviewOf } from './training.js';
+import { trainerHtml, reviewHtml } from './panel.js';
 import { stoneSound, playSound, setSoundEnabled, SOUNDS, ZZFXSound } from './sound.js';
 
 const $ = s => document.querySelector(s);
@@ -19,6 +22,8 @@ const STORE = 'goYomi.v1';
 const OLD_STORE = 'goDojo.v1'; // autosaves from before the rename
 // Every save and load goes through this: in memory when the browser's storage is blocked.
 const storage = safeStorage(() => localStorage);
+const training = trainingStore(storage);
+const SPEECH_RATES = [0.8, 1, 1.2, 1.4];
 
 const TOGGLES = [
   ['liberties', 'Liberties', 'Number of liberties (empty neighbours) of each group. 1 means atari.', 'L'],
@@ -44,7 +49,9 @@ const DEFAULTS = {
   lastHuman: BLACK,          // how the player played before loading a game into study mode (0: study)
   studyFromImport: false,    // study mode came from loading a game, not from New game
   coachFor: 'auto',
-  speak: false,
+  guide: 'every',            // how much the coach says before a move (trainer.js GUIDES)
+  speak: true,
+  speechRate: 1,
   sound: true,
   shortcuts: true,           // single-letter keyboard shortcuts (L, A, H, P…); can be turned off (WCAG 2.1.4)
   show: { liberties: true, atari: true, territory: false, preview: true, feedback: true, hints: false, numbers: false },
@@ -52,6 +59,7 @@ const DEFAULTS = {
 
 let settings = structuredClone(DEFAULTS);
 let game = null;
+let gameId = '';             // tells games apart in what the coach remembers (training.js)
 let mode = 'play';           // 'play' | 'score'
 let scoring = null;          // { node, dead: Set, pending }
 let resigned = 0;            // colour that resigned
@@ -130,6 +138,19 @@ const cap = s => s[0].toUpperCase() + s.slice(1);
 const coachLevel = () => resolveLevel(settings.coachFor, settings.level);
 // Scrolls glide unless the player asked their system for reduced motion.
 const scrollMotion = () => globalThis.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+
+// A game against the AI that isn't finished, with the coach guiding it.
+const guided = () => settings.coach && settings.guide !== 'off' && !!settings.human && mode === 'play' && !resigned && !game.isOver(game.line().at(-1));
+// ...and it's the player's move: the coach asks, and checks moves before they're played.
+const coached = () => guided() && !aiNode && game.toPlay === settings.human;
+
+const trainer = createTrainer({
+  node: () => game.current, human: () => settings.human, guide: () => settings.guide, level: () => coachLevel(), gameId: () => gameId,
+  active: coached, legal: p => game.check(p), read: (base, move) => readAfter(base, move), store: training,
+  play: move => playMove(move, { human: true }),
+  illegal: reason => { flash(reasonText(reason), 'bad'); playSound('illegal'); },
+  announce, hush, flash, schedule: () => scheduleCoach(), render: () => render(),
+});
 
 function isAITurn(node = game.current) {
   const ai = aiColor();
@@ -246,6 +267,8 @@ function newGame() {
   cancelAI();
   stopCoach();
   game = new Game({ komi: settings.komi, handicap: settings.handicap });
+  gameId = String(Date.now());
+  trainer.reset();
   mode = 'play'; scoring = null; resigned = 0; peek = null; armed = null; hintOn = false;
   flashMsg = null;
   afterChange();
@@ -274,7 +297,8 @@ function playMove(move, { human = false, news = '' } = {}) {
   if (news) flash(news);
   else {
     // Say the move; for ungraded (AI) moves add what the player must react to.
-    const note = isGraded(node) ? [] : describeNote(factsFor(node).filter(f => f.type !== 'capture'), { mover: node.color, you: settings.human });
+    // (not when the coach is about to ask about exactly that).
+    const note = isGraded(node) || (guided() && settings.guide !== 'stop') ? [] : describeNote(factsFor(node).filter(f => f.type !== 'capture'), { mover: node.color, you: settings.human });
     announce([movePhrase(who(node.color), move, node.captured.length), ...note].join(' '));
   }
   hintOn = false; peek = null; armed = null;
@@ -305,7 +329,8 @@ function onClick(p) {
     flash('It\'s the AI\'s turn in this position. Press "AI move" to let it play, or step back.');
     return;
   }
-  playMove(p, { human: true });
+  if (coached()) trainer.click(p);
+  else playMove(p, { human: true });
 }
 
 function onHover(p, byKey = false) {
@@ -331,6 +356,7 @@ function humanPass() {
 }
 
 function takeBack() {
+  if (trainer.withdraw()) return; // a move still being checked is just put back
   passWarned = null; // any change of position ends a pass warning
   // Nothing to take back at the start: leave the AI's first move alone.
   if (!game.current.parent && !resigned) return;
@@ -370,6 +396,7 @@ function resignOrScore() {
 // Shows what the opponent wants to play: search the position as if the side to move passed.
 async function toggleThreat() {
   const node = game.current;
+  if (trainer.asking) trainer.act({ type: 'HELPED' }); // asking for help ends the questions
   if (threat && threat.node === node) { threat = null; scout.cancel(); render(); return; }
   if (mode !== 'play' || game.isOver(node)) return;
   const me = node.board.toPlay, opp = 3 - me;
@@ -481,8 +508,9 @@ async function aiMove(force = false, best = false) {
 const isGraded = node => gradesMove(node, settings.human, settings.gradeAI);
 // A read of the position after `move` from node's parent: stored there (the
 // child's own read, a pre-read or a check), or a variation that was read.
-const checkRead = (node, move) => node.parent.after && node.parent.after.get(move) ||
-  (node.parent.children.find(ch => ch.move === move && ch.analysisDone) || {}).analysis;
+const readAfter = (base, move) => base.after && base.after.get(move) ||
+  (base.children.find(ch => ch.move === move && ch.analysisDone) || {}).analysis;
+const checkRead = (node, move) => readAfter(node.parent, move);
 
 // A new node whose position was already read (a pre-read or a check) takes that read.
 function adoptAfterRead(node) {
@@ -534,6 +562,7 @@ function preWork(node, out) {
 function coachQueue(max) {
   const cur = game.current, out = [];
   coachWork(cur, out, true);
+  out.push(...trainer.work()); // what the coach needs before the player's move
   coachWork(cur.parent, out, true);
   explainWork(cur, out);
   if (cur.parent && cur.parent.parent) explainWork(cur.parent, out);
@@ -645,6 +674,7 @@ function gradeSpeech(node) {
   const skip = skipLine(node, shown);
   if (skip) all.push(skip);
   const lines = puzzle(node, shown) ? hideAnswer(all, answerPoints(node)) : all;
+  lines.push(...trainer.notesFor(node));
   const said = puzzle(node, shown) ? 'There was something better here. Can you find it?'
     : `${found(node, shown) ? 'You found it! ' : ''}${verdict(node.grade, level, shown)}`;
   return plainText(`Coach: ${shown.label}. ${said} ${lines.join(' ')}`);
@@ -667,6 +697,7 @@ let analysisRenderPending = false;
 function onAnalysis(node) {
   tryGrade(node);
   for (const ch of node.children) tryGrade(ch);
+  trainer.onRead();
   if (analysisRenderPending) return;
   analysisRenderPending = true;
   // setTimeout rather than requestAnimationFrame: rAF stalls in hidden tabs/panes.
@@ -833,6 +864,8 @@ function setHTML(el, html) {
 }
 
 function render() {
+  trainer.sync();
+  renderTrainer();
   renderBoard();
   renderPlayers();
   renderCoach();
@@ -841,6 +874,16 @@ function render() {
   renderStatus();
   renderGraph($('#graph'), game.line(), game.current, goTo, graphMark, { dotsOnScore: game.handicapBonus > 0 });
   renderReview();
+}
+
+// The coaching panel: the question before the move, and the check of it.
+function renderTrainer() {
+  const el = $('#trainer'), node = game.current;
+  el.hidden = !guided();
+  document.body.classList.toggle('hide-score', !el.hidden && trainer.hidesScore);
+  $('#btnMute').textContent = settings.speak ? '🔊' : '🔇';
+  $('#btnMute').setAttribute('aria-pressed', String(settings.speak));
+  if (!el.hidden) setHTML($('#trainerBody'), linkPoints(trainerHtml(trainer, { board: node.board, depth: node.depth, me: settings.human })));
 }
 
 function moveNumbers(node) {
@@ -871,9 +914,11 @@ function hoverInfo() {
   const p = hoverPt, node = game.current, b = node.board;
   if (p === null || mode !== 'play' || aiNode || game.isOver(node) || b.color[p] !== EMPTY) return null;
   if (resigned || (aiColor() && b.toPlay === aiColor())) return null;
+  const q = trainer.question;
+  if (q && q.input !== 'choice') return null; // the board is for answering: no stone is being placed
   const c = b.toPlay, r = game.check(p);
   if (!r.ok) return { p, color: c, ok: false, reason: r.reason };
-  const info = { p, color: c, ok: true, detail: settings.show.preview };
+  const info = { p, color: c, ok: true, detail: settings.show.preview && !trainer.asking };
   if (info.detail) {
     const t = b.clone();
     t.play(p);
@@ -887,7 +932,7 @@ function hoverInfo() {
 // Whether the coach's best moves are on the board for this position.
 function hintsShown(node) {
   const an = node.analysis;
-  return mode === 'play' && !!an && (hintOn || settings.show.hints) && !game.isOver(node)
+  return mode === 'play' && !!an && !trainer.asking && (hintOn || settings.show.hints) && !game.isOver(node)
     && !(aiColor() && !resigned && node.board.toPlay === aiColor() && node.children.length === 0);
 }
 
@@ -910,7 +955,9 @@ function renderBoard() {
     view.render({ board: n.board, nodeId: n.id, lastMove: n.parent ? n.move : PASS, captured: n.captured, capturedColor: 3 - n.color, better: peek.move, pv: peek.pv });
     return;
   }
-  const node = game.current, b = node.board, an = node.analysis, sh = settings.show;
+  const node = game.current, b = node.board, an = node.analysis;
+  // While the coach is asking, nothing on the board gives the answer away.
+  const sh = trainer.asking ? { ...settings.show, liberties: false, atari: false, territory: false } : settings.show;
   const s = {
     board: b, nodeId: node.id,
     lastMove: node.parent ? node.move : PASS,
@@ -937,6 +984,7 @@ function renderBoard() {
   else s.hover = hoverInfo();
   s.coord = hoverPt; // the point under the pointer or keyboard cursor, stone or not
   if (locatePt !== null) s.locate = locatePt;
+  Object.assign(s, trainer.overlay());
   view.render(s);
 }
 
@@ -1029,7 +1077,7 @@ function renderCoach() {
   // Live warnings about the position on the board.
   const b = node.board;
   let warn = '';
-  if (settings.show.atari && mode === 'play' && !game.isOver(node)) {
+  if (settings.show.atari && mode === 'play' && !game.isOver(node) && !trainer.asking) {
     warn = atariWarnings(b, p => game.check(p), { whose: c => whose(c), who: c => who(c) })
       .map(w => `<li class="${w.kind}">${w.text}</li>`).join('');
   }
@@ -1176,6 +1224,7 @@ function moveEntry(node) {
   const ctx = { level, mover: node.color, you: settings.human };
   // Ungraded (AI) moves: just what the player has to react to.
   if (!isGraded(node)) {
+    if (latest && trainer.asking) return wrap(head('')); // the player is being asked about it
     const notes = describeNote(facts, ctx), ignore = ignoreLine(node);
     return wrap(head('') + list(ignore ? [...notes, ignore] : notes));
   }
@@ -1194,6 +1243,7 @@ function moveEntry(node) {
   }
   if (node.backTo && !resigned) html += `<div class="fb-actions"><button data-act="back" data-id="${node.id}">Back to my move (${ptName(node.backTo.move)})</button></div>`;
   const all = describe(facts, ctx);
+  if (g) all.unshift(...trainer.notesFor(node));
   const missed = g && ctx.shown && ctx.shown.flagged ? tookNext(node) : null;
   if (missed != null) all.unshift(missedLine(missed, ctx));
   const skip = g && ctx.shown && skipLine(node, ctx.shown);
@@ -1228,7 +1278,8 @@ function keyMomentsHtml() {
   const body = picks.length ? `<ul>${picks.map(item).join('')}</ul>`
     : !waiting ? `<p>${bad.length ? 'Your mistakes this game were hard to see. The graph shows where they were.' : 'No big mistakes this game. Nicely played.'}</p>` : '';
   const more = waiting ? `<p class="muted">The coach is still grading ${plural(waiting, 'move')}…</p>` : '';
-  return linkPoints(`<div class="key-moments"><h3>Key moments</h3>${body}${more}</div>`);
+  const review = settings.guide === 'off' ? '' : reviewHtml(reviewOf(training.rows, gameId));
+  return linkPoints(`${review}<div class="key-moments"><h3>Key moments</h3>${body}${more}</div>`);
 }
 
 // The finished game's result for the player: 1 won, -1 lost, 0 drawn, null
@@ -1415,7 +1466,7 @@ function save() {
     const walk = n => { if (n.scoredDead) dead.push({ path: pathOf(n), points: [...n.scoredDead] }); n.children.forEach(walk); };
     walk(game.root);
     // No names: only a loaded record's own names are kept (Save SGF names the players).
-    storage.setItem(STORE, JSON.stringify({ settings, sgf: game.toSGF({ black: '', white: '' }), path: pathOf(game.current), resigned, dead,
+    storage.setItem(STORE, JSON.stringify({ settings, sgf: game.toSGF({ black: '', white: '' }), path: pathOf(game.current), resigned, dead, gameId,
       scoring: mode === 'score' && scoring ? pathOf(scoring.node) : null }));
     written = true;
   } catch { /* storage full or refused: said by kept() */ }
@@ -1456,7 +1507,12 @@ function load() {
     if (![0, BLACK, WHITE].includes(settings.human)) settings.human = DEFAULTS.human;
     if (![0, 2, 3, 4, 5].includes(settings.handicap)) settings.handicap = DEFAULTS.handicap;
     if (!Number.isFinite(settings.komi)) settings.komi = DEFAULTS.komi;
+    if (!GUIDES.some(o => o.key === settings.guide)) settings.guide = DEFAULTS.guide;
+    if (!SPEECH_RATES.includes(settings.speechRate)) settings.speechRate = DEFAULTS.speechRate;
+    // Saved before the coach guided moves: its voice starts on, whatever the old announcements were set to.
+    if (d.settings && d.settings.guide === undefined) settings.speak = DEFAULTS.speak;
     game = Game.fromSGF(d.sgf);
+    gameId = typeof d.gameId === 'string' && d.gameId ? d.gameId : String(Date.now());
     const list = v => Array.isArray(v) ? v : [];
     let n = game.root;
     for (const i of list(d.path)) { if (!n.children[i]) break; n = n.children[i]; }
@@ -1496,6 +1552,8 @@ function importSGF(text) {
     cancelAI();
     stopCoach();
     game = g;
+    gameId = String(Date.now());
+    trainer.reset();
     resetCoachHeight();
     // The colour the player had, for New game to offer back: not study mode's 0
     // when a game is loaded while another loaded one is on show.
@@ -1554,6 +1612,8 @@ function syncOptions() {
   $('#optFindYourself').checked = settings.findYourself;
   $('#optLadder').checked = settings.ladder;
   $('#optSpeak').checked = settings.speak;
+  $('#optGuide').value = settings.guide;
+  $('#optRate').value = String(settings.speechRate);
   $('#optSound').checked = settings.sound;
   $('#optShortcuts').checked = settings.shortcuts;
   $('#toggles').querySelectorAll('input').forEach(i => { i.checked = !!settings.show[i.dataset.key]; });
@@ -1589,6 +1649,27 @@ function setupControls() {
   };
   $('#optCoachFor').innerHTML = COACH_FOR.map(o => `<option value="${o.key}">${o.label}</option>`).join('');
   $('#optCoachFor').onchange = e => { settings.coachFor = e.target.value; save(); render(); };
+  $('#optGuide').innerHTML = GUIDES.map(o => `<option value="${o.key}">${o.label}</option>`).join('');
+  $('#optGuide').onchange = e => { settings.guide = e.target.value; save(); render(); scheduleCoach(); };
+  $('#optRate').onchange = e => { settings.speechRate = +e.target.value; setSpeechRate(settings.speechRate); save(); };
+  $('#btnForget').onclick = () => {
+    if (!confirm('Clear everything the coach remembers about your games? This can\'t be undone.')) return;
+    training.clear();
+    flash('Cleared. The coach starts fresh.');
+    render();
+  };
+  $('#btnMute').onclick = () => $('#optSpeak').click();
+  $('#btnRepeat').onclick = () => { hush(); announce(plainText(trainer.prompt) || 'Nothing to repeat.'); };
+  $('#trainerBody').onclick = e => {
+    const btn = e.target.closest && e.target.closest('[data-act]');
+    if (!btn) return;
+    const act = btn.dataset.act, q = trainer.question;
+    if (act === 'hint') $('#btnHint').click();
+    else if (act === 'where') trainer.askWhere();
+    else if (act === 'withdraw') trainer.withdraw();
+    else if (act === 'choose') { if (q && q.choices) trainer.act({ type: 'CHOSE', value: q.choices[+btn.dataset.id].value }); }
+    else trainer.act({ type: { none: 'NONE', submit: 'SUBMITTED', skip: 'SKIPPED', insist: 'INSISTED' }[act] });
+  };
   $('#optGradeAI').onchange = e => {
     settings.gradeAI = e.target.checked;
     for (const n of game.line()) tryGrade(n);
@@ -1599,8 +1680,8 @@ function setupControls() {
   $('#coachBadge').onclick = () => $('.coach').scrollIntoView({ behavior: scrollMotion(), block: 'start' });
   $('#optShortcuts').onchange = e => { settings.shortcuts = e.target.checked; save(); };
   $('#optSound').onchange = e => { settings.sound = e.target.checked; setSoundEnabled(settings.sound); save(); if (settings.sound) playSound('stone'); };
-  $('#optSpeak').onchange = e => { settings.speak = e.target.checked; setSpeech(settings.speak); save(); announce(settings.speak ? 'Speech on.' : 'Speech off.'); };
-  if (!speechAvailable()) { $('#optSpeak').disabled = true; $('#speakNote').hidden = false; }
+  $('#optSpeak').onchange = e => { settings.speak = e.target.checked; setSpeech(settings.speak); save(); renderTrainer(); announce(settings.speak ? 'Speech on.' : 'Speech off.'); };
+  if (!speechAvailable()) { $('#optSpeak').disabled = $('#optRate').disabled = $('#btnMute').disabled = $('#btnRepeat').disabled = true; $('#speakNote').hidden = false; }
   // Hovering (or focusing) a point the coach mentions circles it on the board.
   const locate = p => { if (p !== locatePt) { locatePt = p; renderBoard(); } };
   const ptOf = el => { const t = el && el.closest ? el.closest('[data-pt]') : null; return t ? +t.dataset.pt : null; };
@@ -1629,7 +1710,7 @@ function setupControls() {
     disarm();
     if (e.target.closest && e.target.closest('.board-svg')) swallowClick = true;
   }, true);
-  for (const id of ['#feedback', '#warnings', '#threatBox', '#review']) {
+  for (const id of ['#trainer', '#feedback', '#warnings', '#threatBox', '#review']) {
     const box = $(id);
     box.addEventListener('pointerover', e => locate(ptOf(e.target)));
     box.addEventListener('pointerout', e => { if (ptOf(e.relatedTarget) === null) locate(null); });
@@ -1640,6 +1721,7 @@ function setupControls() {
   $('#btnPass').onclick = humanPass;
   $('#btnUndo').onclick = takeBack;
   $('#btnHint').onclick = () => {
+    if (trainer.asking) trainer.act({ type: 'HELPED' }); // asking for help ends the questions
     hintOn = !hintOn;
     const an = game.current.analysis;
     if (hintOn && !an) flash('The coach is still reading this position…');
@@ -1707,9 +1789,10 @@ function setupControls() {
 initAnnouncer($('#announcer'));
 setupControls();
 setupDialog();
-if (!load()) game = new Game({ komi: settings.komi, handicap: settings.handicap });
+if (!load()) { game = new Game({ komi: settings.komi, handicap: settings.handicap }); gameId = String(Date.now()); }
 setSoundEnabled(settings.sound);
 setSpeech(settings.speak);
+setSpeechRate(settings.speechRate);
 syncOptions();
 useCoachEngine();
 afterChange();
@@ -1725,6 +1808,8 @@ window.dojo = {
   // Saving: the page's storage (tests can make its writes fail) and whether the not-saved line is up.
   get storage() { return storage; },
   get notSaved() { return notSaved; },
+  get trainer() { return trainer; },
+  get training() { return training; },
   // The Try preview: on, and kept on by a first click (armed).
   get preview() { return { on: !!peek, armed: !!armed }; },
   render, aiMove,

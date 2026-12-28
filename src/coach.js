@@ -101,6 +101,16 @@ export const LEVEL_BATCH = 4;
 
 const sign = c => c === BLACK ? 1 : -1;
 
+// Built-in playouts per KataGo visit when a caller asks for a read "worth" so
+// many playouts: 48k (the coach's Normal depth) becomes 400 visits. At that
+// ratio the net's reads grade at least as well as the built-in ones (see
+// tools/coach-audit.js).
+export const PLAYOUTS_PER_VISIT = 120;
+
+// How much reading went into results, in built-in playouts, so thresholds
+// such as "at least 1500 playouts" mean the same for both engines.
+export const effort = r => r ? (r.engine === 'katago' ? r.playouts * PLAYOUTS_PER_VISIT : r.playouts) : 0;
+
 // Picks the AI's move from finished search results.
 // Weaker levels sample among the explored moves instead of taking the best.
 export function chooseMove(results, level, rand = Math.random) {

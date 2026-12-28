@@ -1,6 +1,7 @@
 // Main-thread handle to an engine worker. search() returns a promise for the
 // final results and streams progress; starting a new search cancels the old one.
 import { BLACK } from './board.js';
+import { PLAYOUTS_PER_VISIT } from './coach.js';
 
 export class Engine {
   constructor(name) {
@@ -147,11 +148,6 @@ export class EnginePool {
 
 // ------------------------------------------------------------------ KataGo
 
-// Built-in playouts per KataGo visit when a caller asks for a read "worth" so
-// many playouts: 48k (the coach's Normal depth) becomes 400 visits. At that
-// ratio the net's reads grade at least as well as the built-in ones (see
-// tools/coach-audit.js).
-export const PLAYOUTS_PER_VISIT = 120;
 // Below this many evaluations per second a device can't give the coach a
 // Quick read (133 visits) in about 5 seconds, so the built-in engine is used.
 export const MIN_RATE = 25;
@@ -293,6 +289,3 @@ export class KataPool {
   get busy() { return this.engines.some(e => e.busy); }
 }
 
-// How much reading went into results, in built-in playouts, so thresholds
-// such as "at least 1500 playouts" mean the same for both engines.
-export const effort = r => r ? (r.engine === 'katago' ? r.playouts * PLAYOUTS_PER_VISIT : r.playouts) : 0;

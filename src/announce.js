@@ -13,6 +13,10 @@ export function setSpeech(on) {
   if (!speaking && speechAvailable()) { speechSynthesis.cancel(); queue = []; current = null; }
 }
 
+// How fast it speaks: 1 is the voice's normal speed.
+let rate = 1;
+export function setSpeechRate(r) { rate = r; }
+
 // The nicest voice for the page's language: "Natural"/neural voices (Edge) and
 // Chrome's Google voices sound far better than the default system voice.
 // Returns null when no voice speaks the language (the browser default stays).
@@ -50,6 +54,7 @@ function next() {
   const v = bestVoice();
   if (v) utt.voice = v;
   utt.lang = v ? v.lang : 'en';
+  utt.rate = rate;
   utt.onend = utt.onerror = () => { if (current === item) { current = null; next(); } };
   speechSynthesis.speak(utt);
 }

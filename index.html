@@ -73,6 +73,16 @@
   </main>
 
   <aside class="side">
+    <section id="trainer" class="card trainer" aria-label="Your coach" hidden>
+      <h2>Before you move
+        <span class="tr-voice">
+          <button id="btnRepeat" type="button" title="Say it again" aria-label="Say it again">↻</button>
+          <button id="btnMute" type="button" title="Coach's voice on or off (S)" aria-label="Coach's voice">🔊</button>
+        </span>
+      </h2>
+      <div id="trainerBody"></div>
+    </section>
+
     <section id="scorePanel" class="card score-panel" hidden></section>
 
     <section class="card coach">
@@ -111,6 +121,8 @@
       <h2>Settings</h2>
       <div class="settings">
         <label>AI strength <select id="optLevel"></select></label>
+        <label>Coach guidance <select id="optGuide"></select></label>
+        <small class="muted help">Before each move the coach can ask what you see, and stop you before a serious mistake.</small>
         <label>Coach depth
           <select id="optCoach">
             <option value="16000">Quick</option>
@@ -135,12 +147,18 @@
         <label class="inline"><input type="checkbox" id="optSound"> Sound</label>
         <label class="inline"><input type="checkbox" id="optShortcuts"> Single-key shortcuts</label>
         <small class="muted help">Letter keys like H (hint) and P (pass). Turn off if they get pressed by accident, say by speech input.</small>
-        <label class="inline"><input type="checkbox" id="optSpeak"> Speak announcements</label>
+        <label class="inline"><input type="checkbox" id="optSpeak"> Coach's voice</label>
+        <label>Voice speed
+          <select id="optRate">
+            <option value="0.8">Slow</option><option value="1">Normal</option><option value="1.2">Fast</option><option value="1.4">Faster</option>
+          </select>
+        </label>
         <small class="muted help" id="speakNote" hidden>Speech isn't available in this browser.</small>
         <div class="row">
           <button id="btnExport">Save SGF</button>
           <button id="btnImport">Load SGF</button>
           <input type="file" id="fileInput" accept=".sgf,text/plain" hidden>
+          <button id="btnForget" type="button">Clear coach's memory</button>
         </div>
         <small class="muted help save-note" id="saveNote" role="status" hidden></small>
       </div>

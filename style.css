@@ -61,7 +61,7 @@ kbd {
 .side { grid-area: side; align-self: start; }
 .more {
   grid-area: more; align-self: start; justify-self: center;
-  width: 100%; max-width: max(min(100%, calc(var(--vh) - 170px)), 720px);
+  width: 100%; max-width: max(min(100%, calc(var(--vh) - 200px)), 720px);
   display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; align-items: start;
 }
 .more .credits { grid-column: 1 / -1; }
@@ -75,7 +75,7 @@ kbd {
 /* ---------------------------------------------------------------- board column */
 .board-col { display: flex; flex-direction: column; align-items: center; min-width: 0; }
 .topbar {
-  width: 100%; max-width: min(100%, calc(var(--vh) - 170px)); min-width: min(100%, 420px);
+  width: 100%; max-width: min(100%, calc(var(--vh) - 200px)); min-width: min(100%, 420px);
   display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; flex-wrap: wrap;
 }
 .brand { font-weight: 750; font-size: 20px; letter-spacing: .2px; margin: 0; }
@@ -105,7 +105,7 @@ kbd {
 
 .board-wrap {
   width: 100%;
-  max-width: min(100%, calc(var(--vh) - 170px));
+  max-width: min(100%, calc(var(--vh) - 200px));
   min-width: min(100%, 420px);
   aspect-ratio: 1;
   touch-action: manipulation;
@@ -125,7 +125,7 @@ kbd {
 
 .message {
   /* Two full lines of text (1.45 line height) plus the padding, so a message of up to two lines never moves the controls below. */
-  min-height: calc(2.9em + 8px); width: 100%; max-width: min(100%, calc(var(--vh) - 170px));
+  min-height: calc(2.9em + 8px); width: 100%; max-width: min(100%, calc(var(--vh) - 200px));
   padding: 8px 4px 0; text-align: center; color: var(--muted);
 }
 .message.bad { color: var(--warn); font-weight: 600; }
@@ -170,7 +170,7 @@ button.on:hover:not(:disabled) { background: #ffeca6; }
 .winbar-b { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#3a3a3a, #111); transition: width .35s; }
 .wl { position: absolute; top: 50%; transform: translateY(-50%); font-size: 12px; font-weight: 650; }
 .wl-b { left: 8px; color: #fff; mix-blend-mode: difference; }
-.wl-w { right: 8px; color: #222; }
+.wl-w { right: 8px; color: #fff; mix-blend-mode: difference; } /* readable over either half */
 .score-est { margin: 6px 0 10px; font-size: 14px; }
 
 .feedback p { margin: 6px 0; }
@@ -238,13 +238,14 @@ button.on:hover:not(:disabled) { background: #ffeca6; }
 .toggle .tl { font-weight: 600; font-size: 14px; }
 .toggle small { grid-column: 2; color: var(--muted); font-size: 12px; line-height: 1.35; }
 
-.settings { display: grid; gap: 10px; }
+.settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .settings label { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .settings label.inline { justify-content: flex-start; }
 .settings select { padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--btn); }
 .settings .help { margin-top: -6px; font-size: 12px; }
 .settings .save-note { margin-top: 0; color: var(--warn); }
-.settings .row { display: flex; gap: 8px; }
+.settings .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.settings select { min-width: 0; }
 
 .learn details { border-top: 1px solid var(--line); padding: 8px 0; }
 .learn details:first-of-type { border-top: 0; padding-top: 0; }
@@ -263,6 +264,35 @@ button.on:hover:not(:disabled) { background: #ffeca6; }
 .score-table .total td { font-weight: 700; border-bottom: 0; }
 .score-panel p.muted { font-size: 13px; margin: 6px 0; }
 .score-panel .advice { background: color-mix(in srgb, var(--good) 14%, transparent); padding: 6px 9px; border-radius: 8px; font-size: 14px; }
+
+/* ---------------------------------------------------------------- coached turn */
+.trainer { border: 2px solid var(--accent); min-height: 262px; } /* room for a question, so what's below stays put */
+.trainer p { margin: 6px 0; }
+.trainer .tr-ask { font-size: 17px; font-weight: 650; line-height: 1.35; }
+.tr-voice { display: flex; gap: 4px; }
+.tr-voice button { padding: 3px 8px; font-size: 14px; }
+.tr-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.tr-response { padding: 6px 10px; border-radius: 8px; border-left: 3px solid var(--chance); background: color-mix(in srgb, var(--chance) 10%, transparent); }
+.tr-response.right { border-color: var(--good); background: color-mix(in srgb, var(--good) 13%, transparent); }
+.tr-response.wrong, .tr-response.partial { border-color: #e07b2c; background: color-mix(in srgb, #e07b2c 13%, transparent); }
+.tr-challenge { padding: 4px 10px; border-radius: 8px; border-left: 3px solid #e07b2c; background: color-mix(in srgb, #e07b2c 13%, transparent); }
+.tr-focus { padding: 6px 10px; border-radius: 8px; font-size: 14px; background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.tr-review h3 { font-size: 14px; margin: 12px 0 4px; }
+.tr-review p { margin: 4px 0; }
+/* While "who's ahead?" is asked. */
+.hide-score .winbar, .hide-score .score-est, .hide-score .graph { visibility: hidden; }
+/* One column: the question goes right under the board, not below all the buttons. */
+@media (max-width: 900px) {
+  .app { display: flex; flex-direction: column; gap: 10px; }
+  .board-col, .side { display: contents; }
+  /* Room for the question below the board on a short window. */
+  .topbar, .board-wrap { order: 1; align-self: center; max-width: max(min(100%, 420px), min(100%, calc(var(--vh) - 330px))); }
+  .message { order: 2; align-self: center; min-height: 0; }
+  .trainer { order: 3; min-height: 170px; }
+  .controls, .nav, .variations { order: 4; }
+  .side > .card:not(.trainer), .more { order: 5; }
+  .side > .score-panel:not([hidden]) { order: 3; }
+}
 
 /* ---------------------------------------------------------------- dialog */
 dialog {
