@@ -183,7 +183,7 @@ export class Game {
     const info = this.info;
     // Names: a loaded record's, else the ones given; none at all when both are empty (autosave).
     const pb = info.PB || black, pw = info.PW || white;
-    let s = `(;GM[1]FF[4]CA[UTF-8]AP[GoYomi]SZ[${N}]KM[${this.komi}]RU[Chinese]`;
+    let s = `(;GM[1]FF[4]CA[UTF-8]AP[StoneFirst Go]SZ[${N}]KM[${this.komi}]RU[Chinese]`;
     if (pb) s += `PB[${esc(pb)}]`;
     if (pw) s += `PW[${esc(pw)}]`;
     for (const k of RECORD_INFO) if (info[k]) s += `${k}[${esc(info[k])}]`;
@@ -321,7 +321,7 @@ export class Game {
     };
     for (const v of rootProps.AB || []) addSetup(v, BLACK);
     for (const v of rootProps.AW || []) addSetup(v, WHITE);
-    // No KM means no komi, as the SGF standard says. GoYomi's own files always
+    // No KM means no komi, as the SGF standard says. StoneFirst's own files always
     // write KM, so they load with the komi they were saved with.
     const km = parseFloat(((rootProps.KM || [])[0] || '').replace(',', '.'));
     const komi = Number.isFinite(km) ? km : 0;
@@ -353,7 +353,7 @@ export class Game {
       let node = from;
       seq.forEach((props, k) => {
         // Only the first node may set up stones; later changes aren't supported.
-        if (!(first && k === 0) && (props.AB || props.AW || props.AE)) throw new Error('GoYomi can\'t load records that add or remove stones during the game.');
+        if (!(first && k === 0) && (props.AB || props.AW || props.AE)) throw new Error('StoneFirst Go can\'t load records that add or remove stones during the game.');
         const col = props.B ? BLACK : props.W ? WHITE : 0;
         if (!col) {
           // A comment on a node without a move belongs to the move before it (the root's is read above).
@@ -367,7 +367,7 @@ export class Game {
           if (!node.parent && !node.children.length) node.board.toPlay = col;
           else {
             const pass = game.play(PASS);
-            if (!pass) throw new Error('GoYomi can\'t load this record: a player moves twice where a pass would end the game.');
+            if (!pass) throw new Error('StoneFirst Go can\'t load this record: a player moves twice where a pass would end the game.');
             node = pass;
             game.current = node;
           }

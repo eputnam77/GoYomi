@@ -22,7 +22,7 @@ if (existsSync(record) && readFileSync(record, 'utf8') === state) process.exit(0
 const problem = failures(undefined, 60000);
 writeFileSync(record, state);
 if (problem && input.stop_hook_active) {
-  console.log(JSON.stringify({ systemMessage: 'GoYomi: npm test still fails.' }));
+  console.log(JSON.stringify({ systemMessage: 'StoneFirst Go: npm test still fails.' }));
 } else if (problem) {
   console.error(`The full test suite fails. Fix it if your changes caused it; otherwise tell the user.\n${problem}`);
   process.exitCode = 2;

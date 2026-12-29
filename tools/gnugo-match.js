@@ -1,10 +1,10 @@
-// Plays GoYomi's AI against GNU Go or KataGo over GTP (the Go Text Protocol).
+// Plays StoneFirst's AI against GNU Go or KataGo over GTP (the Go Text Protocol).
 //
 //   node tools/gnugo-match.js --gnugo path/to/gnugo.exe --level 8 --gnulevel 10 --games 20 --jobs 4
 //   node tools/gnugo-match.js --katago path/to/katago.exe --model net.bin.gz --visits 50 --games 20 --jobs 4
 //
-// --level     GoYomi AI level, 1 (Pebble) to 9 (Phoenix)          default 8
-// --engine    how GoYomi's level plays: katago or builtin (its fallback) default katago
+// --level     StoneFirst AI level, 1 (Pebble) to 9 (Phoenix)          default 8
+// --engine    how StoneFirst's level plays: katago or builtin (its fallback) default katago
 // --gnulevel  GNU Go strength, 0 to 10 (10 is its strongest)    default 10
 // --katago    play KataGo instead of GNU Go (path to katago.exe)
 // --model     KataGo network file (required with --katago)
@@ -19,9 +19,9 @@
 // --sgf       write the games to this SGF file
 //
 // Each game is scored by the opponent engine's final_score under area rules,
-// as an independent referee. GoYomi's own count is recorded too; disagreements
-// are shown. GoYomi moves exactly as the app's AI does: same search, playouts
-// and move choice. KataGo plays GoYomi's rules: Chinese area scoring (dead
+// as an independent referee. StoneFirst's own count is recorded too; disagreements
+// are shown. StoneFirst moves exactly as the app's AI does: same search, playouts
+// and move choice. KataGo plays StoneFirst's rules: Chinese area scoring (dead
 // stones removed at the end), positional superko, no suicide.
 import { spawn, fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -123,7 +123,7 @@ async function playGame(index) {
   await gnu.send('clear_board');
   if (opts.katago) {
     // Chinese rules count dead stones as captured when both pass ("friendly pass");
-    // a bare area rule set would count the board as it stands. Then GoYomi's ko rule.
+    // a bare area rule set would count the board as it stands. Then StoneFirst's ko rule.
     for (const cmd of ['kata-set-rules chinese', 'kata-set-rule ko POSITIONAL', 'kata-set-rule whiteHandicapBonus 0']) await gnu.send(cmd);
   }
   await gnu.send(`komi ${opts.komi}`);
@@ -154,17 +154,17 @@ async function playGame(index) {
   } else {
     result = (await gnu.send('final_score')).toUpperCase(); // e.g. B+3.0, W+12.5, 0
     winner = result.startsWith('B+') ? BLACK : result.startsWith('W+') ? WHITE : 0;
-    // GoYomi's own count, the way the app now does it (position played out).
+    // StoneFirst's own count, the way the app now does it (position played out).
     const final = game.board.clone(); final.passes = 0;
     const s = new Search(final, { komi: opts.komi }); s.run(4000);
     oursCount = game.score(estimateDead(game.board, s.results().ownership)).text;
   }
   await gnu.close();
   return {
-    game: index + 1, ours: ours === BLACK ? 'B' : 'W', winner: winner === ours ? 'GoYomi' : winner ? THEM : 'draw',
+    game: index + 1, ours: ours === BLACK ? 'B' : 'W', winner: winner === ours ? 'StoneFirst' : winner ? THEM : 'draw',
     result, oursCount, moves: game.current.depth, minutes: +((Date.now() - t0) / 60000).toFixed(1),
-    sgf: game.toSGF({ black: ours === BLACK ? `GoYomi ${lv.name}` : THEM,
-      white: ours === WHITE ? `GoYomi ${lv.name}` : THEM, result }),
+    sgf: game.toSGF({ black: ours === BLACK ? `StoneFirst ${lv.name}` : THEM,
+      white: ours === WHITE ? `StoneFirst ${lv.name}` : THEM, result }),
   };
 }
 
@@ -177,7 +177,7 @@ if (process.argv.includes('--worker')) {
 } else {
   const self = fileURLToPath(import.meta.url);
   const lvName = LEVELS[opts.level].name;
-  console.log(`GoYomi ${lvName} (level ${opts.level + 1}) vs ${THEM}, ${opts.games} games, komi ${opts.komi}, ${opts.jobs} at a time`);
+  console.log(`StoneFirst ${lvName} (level ${opts.level + 1}) vs ${THEM}, ${opts.games} games, komi ${opts.komi}, ${opts.jobs} at a time`);
   const results = [];
   let next = 0;
   const runOne = () => new Promise(resolve => {
@@ -187,19 +187,19 @@ if (process.argv.includes('--worker')) {
     child.on('message', r => {
       results.push(r);
       if (r.error) console.log(`game ${r.game}: ERROR ${r.error}`);
-      else console.log(`game ${String(r.game).padStart(2)}: GoYomi as ${r.ours}  ${r.winner.padEnd(Math.max(6, THEM.length))}  ${r.result.padEnd(7)} (GoYomi counts ${r.oursCount || '-'})  ${r.moves} moves, ${r.minutes} min`);
+      else console.log(`game ${String(r.game).padStart(2)}: StoneFirst as ${r.ours}  ${r.winner.padEnd(Math.max(6, THEM.length))}  ${r.result.padEnd(7)} (StoneFirst counts ${r.oursCount || '-'})  ${r.moves} moves, ${r.minutes} min`);
     });
     child.on('exit', () => resolve(runOne()));
   });
   await Promise.all(Array.from({ length: Math.min(opts.jobs, opts.games) }, runOne));
 
   const ok = results.filter(r => !r.error);
-  const wins = ok.filter(r => r.winner === 'GoYomi').length, losses = ok.filter(r => r.winner === THEM).length;
-  const byColor = col => { const g = ok.filter(r => r.ours === col); return `${g.filter(r => r.winner === 'GoYomi').length}/${g.length}`; };
+  const wins = ok.filter(r => r.winner === 'StoneFirst').length, losses = ok.filter(r => r.winner === THEM).length;
+  const byColor = col => { const g = ok.filter(r => r.ours === col); return `${g.filter(r => r.winner === 'StoneFirst').length}/${g.length}`; };
   const disagree = ok.filter(r => r.oursCount && r.oursCount.startsWith('B') !== r.result.startsWith('B')).length;
-  console.log(`\nRESULT GoYomi ${lvName} ${wins} - ${losses} ${THEM}` +
+  console.log(`\nRESULT StoneFirst ${lvName} ${wins} - ${losses} ${THEM}` +
     `  (as Black ${byColor('B')}, as White ${byColor('W')}; ${ok.length - wins - losses} draws, ${results.length - ok.length} errors)`);
-  console.log(`Counting: GoYomi and ${THEM} disagreed on the winner in ${disagree} of ${ok.filter(r => r.oursCount).length} counted games`);
+  console.log(`Counting: StoneFirst and ${THEM} disagreed on the winner in ${disagree} of ${ok.filter(r => r.oursCount).length} counted games`);
   if (arg('sgf')) {
     const fs = await import('node:fs');
     fs.writeFileSync(arg('sgf'), ok.sort((a, b) => a.game - b.game).map(r => r.sgf).join('\n'));

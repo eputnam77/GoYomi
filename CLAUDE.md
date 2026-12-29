@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-GoYomi is a browser game for learning 9×9 Go: AI opponents at nine levels and a coach that grades and explains each move, both running KataGo's network client-side. Plain ES modules and hand-written CSS, with no framework, runtime npm dependencies, or lint setup.
+StoneFirst Go (a fork of GoYomi, renamed; saved data and build markers keep the `goYomi` keys, so players keep their games) is a browser game for learning 9×9 Go: AI opponents at nine levels and a coach that grades and explains each move, both running KataGo's network client-side. Plain ES modules and hand-written CSS, with no framework, runtime npm dependencies, or lint setup.
 
 ## Commands
 
@@ -11,12 +11,12 @@ npm ci                                  # needed for tests: katago and levels te
 npm test                                # node --test test/*.test.js
 node --test test/coach.test.js          # one file
 node --test --test-name-pattern="gradeMove" test/coach.test.js   # tests matching a name
-npm run build                           # dist/ plus dist/goyomi.zip (for itch.io); --no-zip, --out <dir>
+npm run build                           # dist/ plus dist/stonefirst-go.zip (for itch.io); --no-zip, --out <dir>
 ```
 
 To run from source, serve the repo root with any static HTTP server and open `index.html` (it loads `src/app.js` as a module; `file://` won't work). No build is needed. `window.dojo` in the console exposes state and test hooks (`dojo.play('E5')`, `dojo.newGame({ level: 3 })`, `dojo.failKata()`).
 
-CI (`.github/workflows/pages.yml`) tests and builds every PR; a push to `main` also deploys to GitHub Pages, but only when the repository variable `PUBLISH_PAGES` is `true` (currently on; the site is https://eputnam77.github.io/GoYomi/).
+CI (`.github/workflows/pages.yml`) tests and builds every PR; a push to `main` also deploys to GitHub Pages, but only when the repository variable `PUBLISH_PAGES` is `true` (currently on; the site is https://eputnam77.github.io/StoneFirstGo/).
 
 Hooks in `.claude/hooks/` run the tests that cover a file after each Edit or Write (chosen by what the tests import), and the whole suite when Claude finishes if code changed. `app.js`, `view.js` and `sound.js` have no tests of their own, only the build and page checks, so check changes to them in the browser.
 
@@ -58,7 +58,7 @@ Files in `tools/` are standalone scripts with usage in their header comments. Af
 **Coached turn** (before the player's move; `settings.guide`: `every`, `key`, `stop`, `off`). The aim is full games in which the learner thinks first: no puzzles or drills.
 - `turn.js` is a pure reducer (reading → asking → choosing → after → checking → challenged → playing). Events carry the position's node id, so late ones are ignored.
 - `trainer.js` runs it on the live game and is given everything it needs by `app.js`, including `read()` and `play()`; `trainer.work()` puts its reads near the front of `coachQueue()`. A proposed move is graded from the same `after` reads as a played one, so the check and the grade agree.
-- `questions.js` builds, picks and judges questions; `challenge.js` words challenges and "Give me a clue" (three areas to look at: the best moves' areas first, from the same `hintsFor` list, then what stands out); `training.js` stores one row per turn and derives weights, focus and review from them; `panel.js` is the HTML.
+- `questions.js` builds, picks and judges questions; `challenge.js` words challenges and "Give me a clue" (three areas to look at: the best moves' areas first, from the same `hintsFor` list, then what stands out); `training.js` stores one row per turn and derives weights, focus and review from them; `panel.js` is the HTML; `gallery.js` is the picture guide in Learn; `theme.js` is light and dark (the same file is in PieceFirstCheckers and TileFirstMahjong).
 - Rules to keep: an answer is `wrong` only when the board or a read proves it, otherwise `advice`; nothing said before the move names the best move; while `trainer.asking`, overlays, warnings and notes that would give the answer away stay hidden; the player can always skip or play anyway.
 
 **AI levels.** `LEVELS` in `coach.js` has a KataGo recipe per level (`kata`: visits, temperature, miss rate) used by `chooseKataMove`, plus built-in fallback fields used by `chooseMove`. The values are calibrated by self-play.
@@ -68,5 +68,5 @@ Files in `tools/` are standalone scripts with usage in their header comments. Af
 ## Gotchas
 
 - There are two board representations. `src/board.js` uses indices into a padded 11×11 array (`pt`, `ptX`, `ptY`, `PASS = -1`); `src/katago/board.js` uses a flat 0–80 index with pass = 81. `ownership` arrays are flat, row by row (`y * 9 + x`), and positive for Black. Convert explicitly.
-- `src/katago/board.js` and `features.js` deliberately follow KataGo's C++ step for step instead of reusing GoYomi's own board and ladder code, because the net was trained on those exact features. `test/fixtures/katago-b6c96-reference.json` holds native KataGo outputs to check against (regenerate with `tools/katago-fixtures.js`).
+- `src/katago/board.js` and `features.js` deliberately follow KataGo's C++ step for step instead of reusing StoneFirst's own board and ladder code, because the net was trained on those exact features. `test/fixtures/katago-b6c96-reference.json` holds native KataGo outputs to check against (regenerate with `tools/katago-fixtures.js`).
 - Some comments cite `docs/superpowers/`, which is gitignored and may be absent.

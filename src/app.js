@@ -1,4 +1,4 @@
-// GoYomi controller: wires the game record, the opponent engine, the coach
+// StoneFirst Go controller: wires the game record, the opponent engine, the coach
 // engine and the board view together.
 import { BLACK, WHITE, EMPTY, PASS, POINTS, ptName } from './board.js';
 import { Game, reasonText, colorName } from './game.js';
@@ -8,6 +8,8 @@ import { gradeFrom, hintsFor, hintNotes, hintCandidates } from './hints.js';
 import { boardFacts, cachedFacts } from './explain.js';
 import { COACH_FOR, resolveLevel, gradeLabel, levelGrade, verdict, isTie, describe, describeNote, atariWarnings, ignoreNote, betterLine, regionName, hideAnswer, mistakeLines, missedLine } from './wording.js';
 import { BoardView } from './view.js';
+import { galleryHtml } from './gallery.js';
+import { THEMES, wireTheme } from './theme.js';
 import { linkPoints, pointReadout, movePhrase, plainText, positionPhrase, resultPhrase } from './access.js';
 import { initAnnouncer, announce, speak, hush, setSpeech, setSpeechRate, repeatLast, speechAvailable } from './announce.js';
 import { renderGraph } from './graph.js';
@@ -33,7 +35,7 @@ const TOGGLES = [
   ['territory', 'Territory', 'Who the coach expects to own each point. A small square on a stone means it is probably dead.', 'T'],
   ['preview', 'Move preview', 'Hover a point: ✕ marks stones you would capture, orange rings show new ataris, the number is your stone\'s liberties.', 'V'],
   ['feedback', 'Grade moves', 'After every move the coach says how good it was and what it would have played.', 'G'],
-  ['hints', 'Best moves', 'Always show the moves the coach likes, and why. Press H for a one-off hint instead.', 'B'],
+  ['hints', 'Best moves', 'Always show the moves the coach likes, and why. Press H to see them just once.', 'B'],
   ['numbers', 'Move numbers', 'Show the order the stones were played in.', 'N'],
 ];
 
@@ -54,6 +56,7 @@ const DEFAULTS = {
   guide: 'every',            // how much the coach says before a move (trainer.js GUIDES)
   speak: false,
   speechRate: 1,
+  theme: 'auto',             // 'light' or 'dark' once the player has pressed the button (theme.js)
   folds: {},                 // sections opened or closed by the player: data-fold -> open
   sound: true,
   numbersNote: true,         // explain the numbers on the stones, until the player says Got it
@@ -99,7 +102,7 @@ function lazyEngine(make) {
     if (!e && !builtinFailed) {
       try { e = make(); } catch (err) {
         builtinFailed = true;
-        flash(`GoYomi's own engine can't start in this browser (${plainReason(String(err && err.message || err))}).`, 'bad');
+        flash(`StoneFirst's own engine can't start in this browser (${plainReason(String(err && err.message || err))}).`, 'bad');
       }
     }
     return e;
@@ -201,7 +204,7 @@ function startKata() {
     // No worker at all (a strict content policy, say): the built-in engine plays.
     kata.state = 'failed';
     kata.info = { ok: false, message: String(err && err.message || err) };
-    flash(`KataGo couldn't start here (${plainReason(kata.info.message)}), so the AI and coach use GoYomi's own engine, which is much weaker and slower.`);
+    flash(`KataGo couldn't start here (${plainReason(kata.info.message)}), so the AI and coach use StoneFirst's own engine, which is much weaker and slower.`);
     renderEngineInfo();
     return;
   }
@@ -210,7 +213,7 @@ function startKata() {
   kata.host.onFail = message => {
     kata.state = 'failed';
     kata.info = kata.host.info;
-    flash(`KataGo stopped working (${plainReason(message)}), so the AI and coach use GoYomi's own engine, which is much weaker and slower.`);
+    flash(`KataGo stopped working (${plainReason(message)}), so the AI and coach use StoneFirst's own engine, which is much weaker and slower.`);
     useCoachEngine();
     // A move KataGo was thinking about is played by the built-in engine instead.
     // Same request (the "AI move" button's too), if the position hasn't changed.
@@ -227,8 +230,8 @@ function startKata() {
     // Too slow to read positions in a few seconds: the built-in engine coaches better.
     kata.state = info.ok && info.rate >= MIN_RATE ? 'ready' : 'failed';
     if (kata.state === 'failed') {
-      flash(info.ok ? `KataGo runs too slowly on this device (${Math.round(info.rate)} positions a second), so the AI and coach use GoYomi's own engine, which is much weaker and slower.`
-        : `KataGo couldn't start here (${plainReason(info.message)}), so the AI and coach use GoYomi's own engine, which is much weaker and slower. On a slow connection, reloading the page may fix it.`);
+      flash(info.ok ? `KataGo runs too slowly on this device (${Math.round(info.rate)} positions a second), so the AI and coach use StoneFirst's own engine, which is much weaker and slower.`
+        : `KataGo couldn't start here (${plainReason(info.message)}), so the AI and coach use StoneFirst's own engine, which is much weaker and slower. On a slow connection, reloading the page may fix it.`);
     }
     useCoachEngine();
   });
@@ -263,7 +266,7 @@ function renderEngineInfo() {
   if (!el) return;
   const i = kata.info;
   el.textContent = settings.coachEngine !== 'katago'
-    ? `The coach uses GoYomi's own Monte-Carlo engine. ${kata.state === 'ready' ? 'The AI plays with KataGo.' : kata.state === 'loading' ? 'Loading KataGo for the AI…' : 'The AI uses it too: KataGo isn\'t available here.'}`
+    ? `The coach uses StoneFirst's own Monte-Carlo engine. ${kata.state === 'ready' ? 'The AI plays with KataGo.' : kata.state === 'loading' ? 'Loading KataGo for the AI…' : 'The AI uses it too: KataGo isn\'t available here.'}`
     : kata.state === 'loading' ? 'Loading KataGo…'
     : kata.state === 'ready' ? `KataGo on ${i.backend.toUpperCase()}, ${Math.round(i.rate)} positions a second.`
     : kata.state === 'failed' ? (i && i.ok ? `KataGo is too slow here (${Math.round(i.rate)} positions a second); using the built-in engine.` : 'KataGo isn\'t available here; using the built-in engine.')
@@ -918,7 +921,9 @@ function renderTrainer() {
   document.body.classList.toggle('hide-score', !el.hidden && trainer.hidesScore);
   $('#btnMute').textContent = settings.speak ? '🔊' : '🔇';
   $('#btnMute').setAttribute('aria-pressed', String(settings.speak));
-  if (!el.hidden) setHTML($('#trainerBody'), linkPoints(trainerHtml(trainer, { board: node.board, depth: node.depth, me: settings.human, hints: hintInfo(node), hintsOn: hintOn, hintsAlways: settings.show.hints })));
+  if (!el.hidden) setHTML($('#trainerBody'), linkPoints(trainerHtml(trainer, { board: node.board, depth: node.depth, me: settings.human, hints: hintInfo(node), hintsOn: hintOn, hintsAlways: settings.show.hints, wantOn: !!threat && threat.node === node })));
+  // The panel has these two while it's on.
+  $('#btnHint').hidden = $('#btnThreat').hidden = !el.hidden;
 }
 
 function moveNumbers(node) {
@@ -1032,11 +1037,15 @@ function renderPlayers() {
   const b = game.board;
   for (const c of [BLACK, WHITE]) {
     const el = $(c === BLACK ? '#pBlack' : '#pWhite');
-    el.querySelector('.pname').textContent = !settings.human ? colorName(c) : c === settings.human ? 'You' : aiLabel();
+    el.querySelector('.pname').textContent = !settings.human ? colorName(c) : c === settings.human ? 'You' : 'AI';
     el.querySelector('.caps').textContent = b.captures[c];
     el.classList.toggle('turn', mode === 'play' && !game.isOver() && b.toPlay === c);
     el.classList.toggle('thinking', !!aiNode && aiNode.board.toPlay === c);
   }
+  // The opponent's strength is picked on its own badge.
+  const pick = $('#optLevel'), foe = $(settings.human === BLACK ? '#pWhite' : '#pBlack');
+  pick.hidden = !settings.human;
+  if (pick.parentElement !== foe) foe.querySelector('.pname').after(pick);
 }
 
 function openingTip() {
@@ -1138,7 +1147,7 @@ function renderCoach() {
     else if (threat.none) setHTML(tb, 'The opponent has nothing urgent here.');
     else {
       const oppName = !settings.human ? colorName(threat.opp) : threat.opp === settings.human ? 'you' : 'the AI';
-      setHTML(tb, linkPoints(`<p><b>Their idea:</b> if ${!settings.human ? colorName(threat.me) : threat.me === settings.human ? 'you' : 'the AI'} played somewhere else, ${oppName} would play <b>${ptName(threat.move)}</b>.` +
+      setHTML(tb, linkPoints(`<p><b>What they want:</b> if ${!settings.human ? colorName(threat.me) : threat.me === settings.human ? 'you' : 'the AI'} played somewhere else, ${oppName} would play <b>${ptName(threat.move)}</b>.` +
         (threat.cost >= 1 && coachLevel() !== 'beginner' ? ` Ignoring it costs about <b>${plural(Math.round(threat.cost), 'point')}</b>.` : '') + '</p>' +
         `<ul class="explain">${describe(threat.facts, { level: coachLevel(), mover: threat.opp, you: settings.human, intent: true }).map(t => `<li>${t}</li>`).join('')}</ul>` +
         '<p class="muted small">Numbered stones show how they expect it to continue. Press <kbd>O</kbd> again to hide.</p>'));
@@ -1385,7 +1394,7 @@ function levelAdvice(margin) {
   if (!settings.human) return '';
   const mine = margin * (settings.human === BLACK ? 1 : -1), lv = settings.level;
   if (mine >= 15 && lv < LEVELS.length - 1) {
-    return `<p class="advice">Comfortable win! Try level ${lv + 2} · ${LEVELS[lv + 1].name} next (Settings → AI strength).</p>`;
+    return `<p class="advice">Comfortable win! Try level ${lv + 2} · ${LEVELS[lv + 1].name} next (pick it beside AI, above the board).</p>`;
   }
   if (mine <= -25 && lv > 0) {
     return `<p class="advice">A tough one. Level ${lv} · ${LEVELS[lv - 1].name}, or a 2–3 stone handicap, may be more fun for learning.</p>`;
@@ -1572,6 +1581,7 @@ function useSettings(stored) {
   if (!Number.isFinite(settings.komi)) settings.komi = DEFAULTS.komi;
   if (!GUIDES.some(o => o.key === settings.guide)) settings.guide = DEFAULTS.guide;
   if (!SPEECH_RATES.includes(settings.speechRate)) settings.speechRate = DEFAULTS.speechRate;
+  if (!THEMES.includes(settings.theme)) settings.theme = DEFAULTS.theme;
   if (!settings.folds || typeof settings.folds !== 'object') settings.folds = {};
 }
 
@@ -1586,13 +1596,13 @@ function load() {
 }
 
 function exportSGF() {
-  const name = c => !settings.human ? colorName(c) : c === settings.human ? 'Human' : `GoYomi ${level().name}`;
+  const name = c => !settings.human ? colorName(c) : c === settings.human ? 'Human' : `StoneFirst ${level().name}`;
   const end = game.line().at(-1), counted = finalScore();
   const result = resigned ? `${resigned === BLACK ? 'W' : 'B'}+R`
     : counted ? counted.text.replace('Draw (jigo)', '0') : '';
   // The line on show is written as the main line (the result is its result); other lines stay as variations.
   const text = game.toSGF({ black: name(BLACK), white: name(WHITE), result, main: end });
-  download(text, `goyomi-${new Date().toISOString().slice(0, 10)}.sgf`, 'application/x-go-sgf');
+  download(text, `stonefirst-go-${new Date().toISOString().slice(0, 10)}.sgf`, 'application/x-go-sgf');
 }
 
 function importSGF(text) {
@@ -1673,6 +1683,7 @@ function syncOptions() {
 }
 
 function setupControls() {
+  $('#gallery').innerHTML = galleryHtml();
   $('#toggles').innerHTML = TOGGLES.map(([key, label, help, k]) =>
     `<label class="toggle"><input type="checkbox" data-key="${key}"><span class="sw" aria-hidden="true"></span>` +
     `<span class="tl">${label} <kbd>${k}</kbd></span><small>${help}</small></label>`).join('');
@@ -1684,7 +1695,11 @@ function setupControls() {
     save(); render();
   });
   $('#optLevel').innerHTML = LEVELS.map((l, i) => `<option value="${i}">${i + 1} · ${l.name}</option>`).join('');
-  $('#optLevel').onchange = e => { settings.level = +e.target.value; save(); render(); };
+  // Picked with a pointer, it gives the arrow keys back to the game.
+  let pointed = false;
+  $('#optLevel').onpointerdown = () => { pointed = true; };
+  $('#optLevel').onkeydown = () => { pointed = false; };
+  $('#optLevel').onchange = e => { settings.level = +e.target.value; save(); render(); if (pointed) e.target.blur(); };
   $('#optCoach').onchange = e => {
     // Canceling the coach now would also cancel the dead-stone search.
     if (scoring && scoring.pending) { e.target.value = String(settings.coachPlayouts); return; }
@@ -1723,6 +1738,7 @@ function setupControls() {
     if (!btn) return;
     const act = btn.dataset.act, q = trainer.question;
     if (act === 'hint') $('#btnHint').click();
+    else if (act === 'want') toggleThreat();
     else if (act === 'where') trainer.askWhere();
     else if (act === 'withdraw') trainer.withdraw();
     else if (act === 'choose') { if (q && q.choices) trainer.act({ type: 'CHOSE', value: q.choices[+btn.dataset.id].value }); }
@@ -1802,7 +1818,7 @@ function setupControls() {
   $('#btnResign').onclick = resignOrScore;
   $('#btnNew').onclick = openNewGame;
   $('#btnExport').onclick = exportSGF;
-  $('#btnUnreadable').onclick = () => download(unreadable.text, 'goyomi-unreadable-save.json', 'application/json');
+  $('#btnUnreadable').onclick = () => download(unreadable.text, 'stonefirst-go-unreadable-save.json', 'application/json');
   $('#btnUnreadableDelete').onclick = () => {
     unreadable.remove();
     renderUnreadable();
@@ -1867,6 +1883,7 @@ initAnnouncer($('#announcer'));
 setupControls();
 setupDialog();
 const loaded = load();
+wireTheme($('#btnTheme'), () => settings.theme, theme => { settings.theme = theme; save(); });
 if (!loaded) { game = new Game({ komi: settings.komi, handicap: settings.handicap }); gameId = String(Date.now()); }
 setSoundEnabled(settings.sound);
 setSpeech(settings.speak);
