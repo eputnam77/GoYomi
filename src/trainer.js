@@ -4,9 +4,9 @@
 // and can be tested in node.
 import { PASS, ptName } from './board.js';
 import { effort } from './coach.js';
-import { gradeFrom } from './hints.js';
+import { gradeFrom, hintsFor } from './hints.js';
 import { pickQuestions, groupAt, gradeVerify, gradePurpose } from './questions.js';
-import { priceMove, shouldChallenge, buildChallenge, recoveredNote, startingAreas, openingAdvice, MAX_CHALLENGES } from './challenge.js';
+import { priceMove, shouldChallenge, buildChallenge, recoveredNote, startingAreas, mayPass, clueIntro, openingAdvice, MAX_CHALLENGES } from './challenge.js';
 import { initialTurn, turnReducer, currentQuestion, canPropose, isAsking } from './turn.js';
 import { recordTurn, missWeights, focusFor } from './training.js';
 
@@ -33,6 +33,12 @@ export function createTrainer(app, { random = Math.random, now = () => Date.now(
   const context = () => {
     const node = app.node();
     return { board: node.board, me: app.human(), analysis: node.analysis, threat: node.reads && node.reads.threat, check: app.legal, depth: node.depth, level: app.level(), lastMove: node.parent ? node.move : null };
+  };
+
+  // Three areas to look at, from the same moves "Show best moves" would show.
+  const clue = () => {
+    const node = app.node(), ctx = context();
+    return startingAreas(ctx, hintsFor({ an: node.analysis, done: node.analysisDone, board: node.board, read: m => app.read(node, m), level: ctx.level }));
   };
 
   const promptText = () => {
@@ -190,7 +196,7 @@ export function createTrainer(app, { random = Math.random, now = () => Date.now(
       if (!r.ok) { app.illegal(r.reason); return; }
       act({ type: 'PROPOSED', move: p });
     },
-    askWhere() { act({ type: 'HELPED', areas: turn.areas || startingAreas(context()) }); if (turn.areas) app.announce(`One of these areas has the best move. ${turn.areas.map(a => `The ${a.name}: ${a.fact}.`).join(' ')}`); },
+    askWhere() { act({ type: 'HELPED', ...(turn.areas ? {} : { areas: clue(), mayPass: mayPass(app.node().analysis) }) }); if (turn.areas) app.announce(`${clueIntro(turn.mayPass)} ${turn.areas.map(a => `The ${a.name}: ${a.fact}.`).join(' ')}`); },
     // The move on the table, put back. False when there is none.
     withdraw() {
       if (turn.stage !== 'after' && turn.stage !== 'checking') return false;

@@ -2,7 +2,7 @@
 // review, as HTML. Pure functions of the trainer's state: no DOM, testable in node.
 import { ptName } from './board.js';
 import { canAskWhere } from './turn.js';
-import { openingAdvice } from './challenge.js';
+import { openingAdvice, clueIntro } from './challenge.js';
 
 const button = (act, label, { id = '', primary = false } = {}) =>
   `<button data-act="${act}"${id === '' ? '' : ` data-id="${id}"`}${primary ? ' class="primary"' : ''}>${label}</button>`;
@@ -20,8 +20,8 @@ function question(q, turn) {
   ]);
 }
 
-function areaList(areas) {
-  return areas ? `<div class="tr-areas"><p>The best move is in one of these areas. Look there first, then choose a point.</p><ul class="explain">${areas.map(a => `<li><b>${a.name[0].toUpperCase()}${a.name.slice(1)}</b>: ${a.fact}.</li>`).join('')}</ul></div>` : '';
+function areaList({ areas, mayPass }) {
+  return areas ? `<div class="tr-areas"><p>${clueIntro(mayPass)}${mayPass ? '' : ' Look there first, then choose a point.'}</p><ul class="explain">${areas.map(a => `<li><b>${a.name[0].toUpperCase()}${a.name.slice(1)}</b>: ${a.fact}.</li>`).join('')}</ul></div>` : '';
 }
 
 // What the numbers on the stones mean: shown until the player has read it.
@@ -49,12 +49,12 @@ export function trainerHtml(trainer, ctx) {
     case 'choosing': {
       const opening = trainer.quiet ? '' : openingAdvice(ctx), focus = opening && trainer.focus;
       const text = trainer.quiet ? 'Trying a different move? I\'ll check it before it\'s played.' : opening || 'Your move.';
-      return response + ask(text) + (focus ? `<p class="tr-focus"><b>This game, work on: ${focus.name}.</b> ${focus.habit}</p>` : '') + areaList(turn.areas)
+      return response + ask(text) + (focus ? `<p class="tr-focus"><b>This game, work on: ${focus.name}.</b> ${focus.habit}</p>` : '') + areaList(turn)
         + (trainer.nudge && !turn.areas ? help('Take your time. If you\'re not sure, ask for a clue.') : '')
         + hints(ctx) + actions([where, best(ctx)]) + (where && !ctx.hints ? help(HELP) : '');
     }
     case 'checking': return ask(`Checking ${at}…`) + actions([button('insist', 'Play it now'), button('withdraw', 'Take it back')]);
-    case 'challenged': return `<div class="tr-challenge">${ask(turn.challenge.text)}</div>` + help('Choose another point, or play it anyway.') + areaList(turn.areas)
+    case 'challenged': return `<div class="tr-challenge">${ask(turn.challenge.text)}</div>` + help('Choose another point, or play it anyway.') + areaList(turn)
       + hints(ctx) + actions([button('insist', `Play ${at} anyway`), where, best(ctx)]);
     default: return ask(`Playing ${at}.`);
   }

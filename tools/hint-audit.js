@@ -179,7 +179,7 @@ function textReport(games, level, only) {
     }
     const low = fewLibertiesNote(ctx);
     if (low) { reminded++; log('reminder', low); }
-    for (const a of startingAreas(ctx)) log('area', `${a.name}: ${a.fact}`);
+    for (const a of startingAreas(ctx, hintList(t.root, board, t.after, { level }))) log('area', `${a.name}: ${a.fact}`);
     if (only != null) console.log(`   hints: ${hintList(t.root, board, t.after, { level }).map(h => `${ptName(h.move)} ${h.label} ${h.sub}`).join(', ')}`);
     const hints = hintList(t.root, board, t.after, { level });
     const notes = hintNotes(hints, { an: t.root, board, read: m => t.after[m], baseline: t.threat, level, you: g.human }).map(plain);

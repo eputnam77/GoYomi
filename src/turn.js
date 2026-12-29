@@ -22,6 +22,7 @@ export const initialTurn = Object.freeze({
   answers: [],         // { step, result }
   expected: null,      // { question, answer } from the 'after' question: judged once played
   areas: null,         // "Give me a clue", kept as the record of asking
+  mayPass: false,      // whether passing was about as good as any move when it was asked for
   proposal: null,      // the move on the table
   attempts: [],        // checked proposals, the first choice first
   challenge: null,
@@ -74,7 +75,7 @@ const handlers = {
     return t.stage === 'asking' ? advance(t, { result: 'skipped' }) : t;
   },
   // Help skips the questions left, so it can't answer them.
-  HELPED: (t, { areas = t.areas }) => canAskWhere(t) ? { ...(t.stage === 'asking' ? skipAll(t) : t), response: null, areas } : t,
+  HELPED: (t, { areas = t.areas, mayPass = t.mayPass }) => canAskWhere(t) ? { ...(t.stage === 'asking' ? skipAll(t) : t), response: null, areas, mayPass } : t,
 
   PROPOSED: (t, { move }) => {
     if (!canPropose(t)) return t;

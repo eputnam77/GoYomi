@@ -1,7 +1,7 @@
 // What the coach says about a move before it's played, for a player who hasn't
 // seen the answer: whether to stop them, what to ask, and where to start
 // looking. It never names the best move. Pure: no DOM, testable in node.
-import { PASS, POINTS, EMPTY, ptName } from './board.js';
+import { BLACK, PASS, POINTS, EMPTY, ptName } from './board.js';
 import { moveFacts, boardFacts, regionOf } from './explain.js';
 import { levelGrade, whereBetter, regionName, mistakeLines, hideAnswer } from './wording.js';
 import { endangered, targets, groupsOf } from './questions.js';
@@ -92,9 +92,22 @@ export function openingAdvice({ board, depth, me }) {
 // Always this many areas when possible, so the number says nothing either.
 const AREAS = 3;
 
+// Whether passing is the best move, or within a point of it.
+export function mayPass(an) {
+  const top = an && an.moves[0], pass = top && an.moves.find(m => m.move === PASS);
+  return !!pass && (pass === top || (top.score - pass.score) * (an.toPlay === BLACK ? 1 : -1) < 1);
+}
+
+// What a clue says about its areas. The wording for a board that may be finished
+// holds whether or not it is, so it doesn't give away that passing is best.
+export const clueIntro = pass => pass ? 'If a move is still worth playing, it\'s in one of these areas. If nothing is left to gain, pass.'
+  : 'The best move is in one of these areas.';
+
 // Areas worth a look, in board order, each with a fact. One has the coach's
-// best move; nothing says which. [{ region, name, fact }]
-export function startingAreas(ctx) {
+// best move; nothing says which. The rest hold its other good moves, then what
+// stands out on the board. hints: the best moves as they'd be shown (hints.js),
+// so the clue and the answer agree. [{ region, name, fact }]
+export function startingAreas(ctx, hints = []) {
   const { board, me, analysis, level } = ctx;
   const facts = new Map(); // region -> { weight, text }
   const add = (region, weight, text) => { if (!facts.has(region) || facts.get(region).weight < weight) facts.set(region, { weight, text }); };
@@ -114,8 +127,11 @@ export function startingAreas(ctx) {
 
   const moves = analysis ? analysis.moves.filter(m => m.move !== PASS) : [];
   const first = moves.length ? [regionOf(moves[0].move)] : [];
+  // Different moves before mirror images of the same one.
+  const distinct = hints.filter((h, i) => hints.findIndex(x => x.rank === h.rank) === i);
+  const good = [...distinct, ...hints].map(h => regionOf(h.move));
   const rest = [...facts].sort((a, b) => b[1].weight - a[1].weight || a[0] - b[0]).map(([r]) => r);
   const at = r => POINTS.find(p => regionOf(p) === r);
-  return [...new Set([...first, ...rest])].slice(0, AREAS).sort((a, b) => a - b)
+  return [...new Set([...first, ...good, ...rest])].slice(0, AREAS).sort((a, b) => a - b)
     .map(region => ({ region, name: regionName(at(region), level), fact: facts.get(region)?.text || 'there is still room here' }));
 }

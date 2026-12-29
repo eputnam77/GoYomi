@@ -6,7 +6,7 @@ import { Board, BLACK, WHITE, PASS, POINTS, parsePt, ptName } from '../src/board
 import { Game } from '../src/game.js';
 import { gradeMove } from '../src/coach.js';
 import { buildQuestion, gradeAnswer, gradeVerify, pickQuestions, endangered, targets, STEPS, fewLibertiesNote } from '../src/questions.js';
-import { priceMove, shouldChallenge, buildChallenge, startingAreas, openingAdvice, recoveredNote } from '../src/challenge.js';
+import { priceMove, shouldChallenge, buildChallenge, startingAreas, mayPass, openingAdvice, recoveredNote } from '../src/challenge.js';
 import { initialTurn, turnReducer } from '../src/turn.js';
 import { createTrainer } from '../src/trainer.js';
 import { trainingStore, missWeights, focusAfter, focusFor, reviewOf } from '../src/training.js';
@@ -129,6 +129,39 @@ test('where do I start: three areas, one with the best move, without its name', 
   assert.deepEqual(areas.map(a => a.region), areas.map(a => a.region).sort((x, y) => x - y));
   assert.ok(areas.every(a => a.fact && !/H2/.test(a.fact)));
   assert.equal(startingAreas(ctx({ analysis: null, threat: null })).length, 3);
+});
+
+test('a clue covers the other good moves before what stands out, and mirror images last', () => {
+  const c = ctx({ analysis: read(BLACK, [{ move: 'H2' }]) }), regions = hints => startingAreas(c, hints).map(a => a.region);
+  const hint = (move, rank) => ({ move: P(move), rank });
+  assert.deepEqual(regions([hint('H2', 0), hint('A1', 1), hint('J9', 2)]), [2, 6, 8]);
+  assert.deepEqual(regions([hint('H2', 0), hint('H8', 0), hint('A1', 1), hint('A5', 2)]), [3, 6, 8]);
+  // Good moves in one area leave room for what stands out.
+  const near = regions([hint('H2', 0), hint('J3', 1)]);
+  assert.equal(near.length, 3);
+  assert.deepEqual(near, regions([]));
+});
+
+test('a clue doesn\'t promise a best move when passing may be best', () => {
+  const moves = (...list) => list.map(([move, score]) => ({ move, score }));
+  assert.equal(mayPass(read(BLACK, moves([PASS, 5], ['E5', 5]))), true);
+  assert.equal(mayPass(read(BLACK, moves(['E5', 5], [PASS, 4.5]))), true);
+  assert.equal(mayPass(read(BLACK, moves(['E5', 5], [PASS, 2]))), false);
+  assert.equal(mayPass(read(WHITE, moves(['E5', -5], [PASS, -2]))), false);
+  assert.equal(mayPass(read(BLACK, moves(['E5', 5]))), false);
+  assert.equal(mayPass(null), false);
+  for (const pass of [true, false]) {
+    const h = harness(), an = read(BLACK, moves(...(pass ? [[PASS, 0], ['E7', 0]] : [['E7', 0]])));
+    h.game.current.analysis = an; h.game.current.analysisDone = true;
+    h.trainer.sync();
+    h.trainer.askWhere();
+    assert.equal(h.trainer.turn.areas.length, 3);
+    const html = trainerHtml(h.trainer, { board: h.game.current.board, depth: 12, me: BLACK });
+    for (const text of [html, h.log.said.at(-1)]) {
+      assert.equal(/The best move is in one/.test(text), !pass);
+      assert.equal(/nothing is left to gain, pass/.test(text), pass);
+    }
+  }
 });
 
 test('opening advice: for each side\'s first move only', () => {
