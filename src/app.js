@@ -1079,6 +1079,13 @@ function renderBadge() {
   el.setAttribute('aria-label', shown ? `Coach: ${shown.label} on ${pt}. Show the coach's comments.` : 'Coach: still grading your move. Show the coach.');
 }
 
+// Who is ahead, for players who don't read points yet.
+function aheadText(black) {
+  const lead = Math.abs(black - 0.5), side = black > 0.5 ? BLACK : WHITE;
+  if (lead < 0.08) return 'About even.';
+  return `${!settings.human ? `${colorName(side)} is` : side === settings.human ? 'You are' : 'The AI is'} ${lead < 0.2 ? 'a little better' : lead < 0.38 ? 'clearly ahead' : 'winning'}.`;
+}
+
 function renderCoach() {
   renderBadge();
   const node = game.current, an = node.analysis;
@@ -1090,7 +1097,7 @@ function renderCoach() {
   $('#winB').style.width = `${(bw * 100).toFixed(1)}%`;
   $('#winLabelB').textContent = an ? `Black ${Math.round(bw * 100)}%` : 'Black';
   $('#winLabelW').textContent = an ? `${Math.round((1 - bw) * 100)}% White` : 'White';
-  setHTML($('#scoreEst'), an && coachLevel() !== 'beginner' ? `Expected result: <b>${describeScore(an.score)}</b> <span class="muted">(incl. komi ${game.komi}${game.handicapBonus ? ` + ${game.handicapBonus} handicap` : ''})</span>` : '&nbsp;');
+  setHTML($('#scoreEst'), an && coachLevel() !== 'beginner' ? `Expected result: <b>${describeScore(an.score)}</b> <span class="muted">(incl. komi ${game.komi}${game.handicapBonus ? ` + ${game.handicapBonus} handicap` : ''})</span>` : an ? aheadText(bw) : '&nbsp;');
 
   // Feedback on the last two moves, so against the AI you see your own move's
   // grade as well as the reply.
@@ -1288,19 +1295,21 @@ function moveEntry(node) {
     return wrap(head('') + list(ignore ? [...notes, ignore] : notes));
   }
   const g = node.grade;
-  let html;
+  let html, note = '', better = '', buttons = ''; // note: how good it was; better: what beat it
   if (!settings.show.feedback) html = head('');
   else if (!g) html = head(`<span class="pill pending">${node.checkMove != null ? 'double-checking…' : 'grading…'}</span>`);
   else if (puzzle(node, ctx.shown = levelGrade(g, level, facts))) {
     html = head(`<span class="pill" style="--pill:${ctx.shown.color};--pill-ink:${ctx.shown.ink}">${ctx.shown.label}</span>`) + '<p>There was something better here. Can you find it?</p>' +
       `<div class="fb-actions"><button data-act="retry" data-id="${node.id}">Try again</button><button data-act="reveal" data-id="${node.id}">Show answer</button></div>`;
   } else {
-    html = head(`<span class="pill" style="--pill:${ctx.shown.color};--pill-ink:${ctx.shown.ink}">${ctx.shown.label}</span>`) + `<p>${found(node, ctx.shown) ? '<b>You found it!</b> ' : ''}${verdict(g, level, ctx.shown)}</p>`;
+    html = head(`<span class="pill" style="--pill:${ctx.shown.color};--pill-ink:${ctx.shown.ink}">${ctx.shown.label}</span>`);
+    if (ctx.shown.flagged) better = `<p>${verdict(g, level, ctx.shown)}</p>`;
+    else note = `${found(node, ctx.shown) ? '<b>You found it!</b> ' : ''}${verdict(g, level, ctx.shown)}`;
     if (g.grade !== 'best' && !isTie(g) && g.bestMove !== PASS) {
-      html += `<div class="fb-actions"><button data-act="try" data-id="${node.id}">${armed === node ? `Play ${ptName(g.bestMove)}` : `Try ${ptName(g.bestMove)} instead`}</button></div>`;
+      buttons = `<div class="fb-actions"><button data-act="try" data-id="${node.id}">${armed === node ? `Play ${ptName(g.bestMove)}` : `Try ${ptName(g.bestMove)} instead`}</button></div>`;
     }
   }
-  if (node.backTo && !resigned) html += `<div class="fb-actions"><button data-act="back" data-id="${node.id}">Back to my move (${ptName(node.backTo.move)})</button></div>`;
+  if (node.backTo && !resigned) buttons += `<div class="fb-actions"><button data-act="back" data-id="${node.id}">Back to my move (${ptName(node.backTo.move)})</button></div>`;
   const all = describe(facts, ctx);
   if (g) all.unshift(...trainer.notesFor(node));
   const missed = g && ctx.shown && ctx.shown.flagged ? tookNext(node) : null;
@@ -1310,7 +1319,8 @@ function moveEntry(node) {
   all.push(...whyBetter(node, ctx.shown));
   const lines = g && ctx.shown && puzzle(node, ctx.shown) ? hideAnswer(all, answerPoints(node)) : all;
   if (settings.coach && !(node.reads && node.reads.threat && node.reads.baseline)) lines.push('<span class="muted">Reading the idea behind this move…</span>');
-  return wrap(html + list(lines));
+  if (note) lines.unshift(note);
+  return wrap(html + list(lines) + better + buttons);
 }
 
 // After a finished game against the AI, the few of the player's mistakes most
@@ -1644,7 +1654,7 @@ function openNewGame() {
 
 function setupDialog() {
   $('#levelList').innerHTML = LEVELS.map((l, i) =>
-    `<label class="level"><input type="radio" name="level" value="${i}"><span><b>${i + 1} · ${l.name}</b><small>${l.blurb}</small></span></label>`).join('');
+    `<label class="level"><input type="radio" name="level" value="${i}"><span><b>${i + 1} · ${l.name} (${l.rank})</b><small>${l.blurb}</small></span></label>`).join('');
   const dlg = $('#newGameDlg'), f = dlg.querySelector('form');
   // Guarded: for a few minutes after a deploy a visitor can have the older page with this script.
   const cancel = $('#dlgCancel');
@@ -1694,7 +1704,7 @@ function setupControls() {
     scheduleCoach();
     save(); render();
   });
-  $('#optLevel').innerHTML = LEVELS.map((l, i) => `<option value="${i}">${i + 1} · ${l.name}</option>`).join('');
+  $('#optLevel').innerHTML = LEVELS.map((l, i) => `<option value="${i}">${i + 1} · ${l.name} (${l.rank})</option>`).join('');
   // Picked with a pointer, it gives the arrow keys back to the game.
   let pointed = false;
   $('#optLevel').onpointerdown = () => { pointed = true; };

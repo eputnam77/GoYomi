@@ -73,6 +73,24 @@ Pebble, which has just learned the rules, up to Dragon.
 For an outside yardstick, GNU Go 3.8 at its strongest setting (about 5 to 7
 kyu on 9×9) sits around Reed: it beat Sprout 14 games to 6, lost to Reed 6
 to 11, and lost all 20 of its games against River and against Dragon.
+
+To put a rank on each level, it played 40 games or so per rank against
+KataGo's human network, which learned to move as people of a given rank do:
+
+| Level | About as strong as |
+|---|---|
+| Pebble | a new player: lost all 40 games to 20 kyu |
+| Seedling | a little under 20 kyu |
+| Sprout | 14 kyu |
+| Reed | 8 kyu |
+| Stream | 3 kyu |
+| River | 4 dan |
+| Mountain, Dragon, Phoenix | above 8 dan, the strongest it was tried against |
+
+These are estimates, give or take a few ranks. The network learned mostly from
+19×19 games and moves on instinct, without reading ahead, so real dan players
+are likely stronger than it plays them. `tools/rank-match.js` repeats the test.
+
 Phoenix, KataGo thinking longer, won 33 of its 37 decided games against
 Dragon; it thinks for at most 10 seconds a move, so on slow devices it reads
 less. Where KataGo can't run, StoneFirst's own engine plays instead.

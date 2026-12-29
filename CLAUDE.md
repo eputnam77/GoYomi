@@ -22,7 +22,7 @@ Hooks in `.claude/hooks/` run the tests that cover a file after each Edit or Wri
 
 The project's `Explore` agent runs on Haiku: good for finding code, but read the lines it cites before editing based on them.
 
-Files in `tools/` are standalone scripts with usage in their header comments. After changing AI levels or grading, measure rather than guess: `tools/levels.js` (level vs level), `tools/gnugo-match.js` (vs GNU Go/KataGo), `tools/coach-audit.js` (grade accuracy against a deep oracle; caches in gitignored `local/`), `tools/hint-audit.js` (best moves vs the grade they then get, and every question and reason the coach gives), `tools/explain-demo.js` (prints coach wording for a self-play game).
+Files in `tools/` are standalone scripts with usage in their header comments. After changing AI levels or grading, measure rather than guess: `tools/levels.js` (level vs level), `tools/gnugo-match.js` (vs GNU Go/KataGo), `tools/rank-match.js` (each level's `rank`, vs KataGo's human network; needs Python with PyTorch), `tools/coach-audit.js` (grade accuracy against a deep oracle; caches in gitignored `local/`), `tools/hint-audit.js` (best moves vs the grade they then get, and every question and reason the coach gives), `tools/explain-demo.js` (prints coach wording for a self-play game).
 
 ## Build constraints on source code
 
@@ -62,6 +62,8 @@ Files in `tools/` are standalone scripts with usage in their header comments. Af
 - Rules to keep: an answer is `wrong` only when the board or a read proves it, otherwise `advice`; nothing said before the move names the best move; while `trainer.asking`, overlays, warnings and notes that would give the answer away stay hidden; the player can always skip or play anyway.
 
 **AI levels.** `LEVELS` in `coach.js` has a KataGo recipe per level (`kata`: visits, temperature, miss rate) used by `chooseKataMove`, plus built-in fallback fields used by `chooseMove`. The values are calibrated by self-play.
+
+**Coach's words.** What the coach says is short, plain American English, the same in all four trainers: a grade (Best, Good, Not the best, Mistake, Big mistake), bullets that start with a verb ("Claims the left side."), then "Better: ...".
 
 **Accessibility** is a core feature: the game is playable by keyboard and screen reader. User-visible events should also be announced (`announce.js`, with phrasing in `access.js`), and `render` code uses `setHTML` so that unchanged DOM, and focus, are preserved.
 

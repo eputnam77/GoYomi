@@ -12,17 +12,18 @@ import { regionOf } from './explain.js';
 // as strong as with any-move misses, but about a quarter to half as many
 // nonsense moves (in settled areas, or ones the network all but rules out).
 // The built-in fields (playouts, temp, blunder) are the fallback where KataGo
-// can't run.
+// can't run. `rank` is an estimate from tools/rank-match.js: the rank whose moves,
+// as KataGo's human network plays them, win about half the games against it.
 export const LEVELS = [
-  { name: 'Pebble', blurb: 'Just learned the rules. Misses captures: practice capturing.', playouts: 50, temp: 1, blunder: 0.3, kata: { visits: 1, temp: 2, floor: 0.01, miss: 0.9, missFloor: 0.003, missTemp: 2 } },
-  { name: 'Seedling', blurb: 'Plays sensible-looking moves, but misses a lot.', playouts: 220, temp: 1.2, blunder: 0.14, kata: { visits: 1, temp: 1.5, floor: 0.01, miss: 0.45, missFloor: 0.003, missTemp: 2 } },
-  { name: 'Sprout', blurb: 'Knows the basics, still leaves weaknesses.', playouts: 400, temp: 1.5, blunder: 0.1, kata: { visits: 1, temp: 1.2, floor: 0.005, miss: 0.12 } },
-  { name: 'Reed', blurb: 'Fights back and punishes obvious mistakes.', playouts: 650, temp: 1.8, blunder: 0.08, kata: { visits: 1, temp: 0.9, floor: 0.01, miss: 0.03 } },
-  { name: 'Stream', blurb: 'Plays good shape on instinct, but doesn\'t read ahead.', playouts: 2000, temp: 3, blunder: 0.03, kata: { visits: 1, temp: 0.45, floor: 0.05 } },
-  { name: 'River', blurb: 'Reads a few moves ahead. Punishes loose play.', playouts: 5000, temp: 5, blunder: 0, kata: { visits: 12, temp: 0 } },
-  { name: 'Mountain', blurb: 'Strong. Reads fights well.', playouts: 16000, temp: 0, blunder: 0, kata: { visits: 48, temp: 0.2, floor: 0.2 } },
-  { name: 'Dragon', blurb: 'Very strong, and still quick.', playouts: 60000, temp: 0, blunder: 0, kata: { visits: 128, temp: 0 } },
-  { name: 'Phoenix', blurb: 'Extra hard: KataGo thinking longer. For when Dragon isn\'t enough.', playouts: 60000, temp: 0, blunder: 0, kata: { visits: 600, temp: 0 }, maxTime: 10000 },
+  { name: 'Pebble', rank: 'new player', blurb: 'Just learned the rules. Misses captures: practice capturing.', playouts: 50, temp: 1, blunder: 0.3, kata: { visits: 1, temp: 2, floor: 0.01, miss: 0.9, missFloor: 0.003, missTemp: 2 } },
+  { name: 'Seedling', rank: 'under 20 kyu', blurb: 'Plays sensible-looking moves, but misses a lot.', playouts: 220, temp: 1.2, blunder: 0.14, kata: { visits: 1, temp: 1.5, floor: 0.01, miss: 0.45, missFloor: 0.003, missTemp: 2 } },
+  { name: 'Sprout', rank: '~14 kyu', blurb: 'Knows the basics, still leaves weaknesses.', playouts: 400, temp: 1.5, blunder: 0.1, kata: { visits: 1, temp: 1.2, floor: 0.005, miss: 0.12 } },
+  { name: 'Reed', rank: '~8 kyu', blurb: 'Fights back and punishes obvious mistakes.', playouts: 650, temp: 1.8, blunder: 0.08, kata: { visits: 1, temp: 0.9, floor: 0.01, miss: 0.03 } },
+  { name: 'Stream', rank: '~3 kyu', blurb: 'Plays good shape on instinct, but doesn\'t read ahead.', playouts: 2000, temp: 3, blunder: 0.03, kata: { visits: 1, temp: 0.45, floor: 0.05 } },
+  { name: 'River', rank: '~4 dan', blurb: 'Reads a few moves ahead. Punishes loose play.', playouts: 5000, temp: 5, blunder: 0, kata: { visits: 12, temp: 0 } },
+  { name: 'Mountain', rank: '8 dan+', blurb: 'Strong. Reads fights well.', playouts: 16000, temp: 0, blunder: 0, kata: { visits: 48, temp: 0.2, floor: 0.2 } },
+  { name: 'Dragon', rank: '8 dan+', blurb: 'Very strong, and still quick.', playouts: 60000, temp: 0, blunder: 0, kata: { visits: 128, temp: 0 } },
+  { name: 'Phoenix', rank: '8 dan+', blurb: 'Extra hard: KataGo thinking longer. For when Dragon isn\'t enough.', playouts: 60000, temp: 0, blunder: 0, kata: { visits: 600, temp: 0 }, maxTime: 10000 },
 ];
 
 // The level ladder, as in Igowin: after a game against the AI, one level up
@@ -237,11 +238,11 @@ function bestOf(an) {
 // reads at 4.5:1 or better (white on the yellow was about 2:1).
 const DARK = '#1d1d1d';
 export const GRADES = {
-  best: { label: 'Best move', color: '#2f9e61', ink: DARK },
+  best: { label: 'Best', color: '#2f9e61', ink: DARK },
   good: { label: 'Good', color: '#4f9fd6', ink: DARK },
-  inaccuracy: { label: 'Inaccuracy', color: '#d9b43a', ink: DARK },
+  inaccuracy: { label: 'Not the best', color: '#d9b43a', ink: DARK },
   mistake: { label: 'Mistake', color: '#e07b2c', ink: DARK },
-  blunder: { label: 'Blunder', color: '#d2413a', ink: '#fff' },
+  blunder: { label: 'Big mistake', color: '#d2413a', ink: '#fff' },
 };
 
 // The search entry for a move, including when the move is a mirror image

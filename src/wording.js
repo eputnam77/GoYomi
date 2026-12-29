@@ -27,7 +27,7 @@ const SHOWN = {
   improving: { best: 'best', good: 'good', inaccuracy: 'good', mistake: 'mistake', blunder: 'blunder' },
   strong: { best: 'best', good: 'good', inaccuracy: 'inaccuracy', mistake: 'mistake', blunder: 'blunder' },
 };
-const BEGINNER_LABELS = { good: 'Good move', mistake: 'Mistake', blunder: 'Big mistake' };
+const BEGINNER_LABELS = { good: 'Good', mistake: 'Mistake', blunder: 'Big mistake' };
 
 export const gradeLabel = (key, level) => level === 'beginner' ? BEGINNER_LABELS[key] : GRADES[key].label;
 
@@ -64,26 +64,26 @@ export function verdict(g, level, shown) {
     // How far ahead of the next best move it was: a true reason it was best,
     // straight from the read. Only when the next best would show as worse than
     // Good at this level: one within CLOSE points would be called Good too.
-    if (!(g.gap >= CLOSE[level])) return 'Exactly the coach\'s choice.';
-    if (level === 'beginner') return 'Exactly the coach\'s choice, and no other move was close.';
-    if (level === 'strong') return `Exactly the coach's choice; the next best is ${g.gap.toFixed(1)} points worse.`;
-    return `Exactly the coach's choice. No other move was close: the next best was about ${Math.round(g.gap)} points worse.`;
+    if (!(g.gap >= CLOSE[level])) return 'The coach\'s choice.';
+    if (level === 'beginner') return 'The coach\'s choice. No other move was close.';
+    if (level === 'strong') return `The coach's choice. The next best is ${g.gap.toFixed(1)} points worse.`;
+    return `The coach's choice. The next best is about ${Math.round(g.gap)} points worse.`;
   }
   const passed = g.bestMove === PASS;
   const best = passed ? '<b>passing</b>' : `<b>${ptName(g.bestMove)}</b>`;
   if (!shown.flagged) {
     return isTie(g)
-      ? level === 'beginner' ? 'Just as good as the coach\'s own choice.' : `Just as good as the coach's own choice, ${best}.`
-      : `A fine move. The coach slightly preferred ${best}.`;
+      ? level === 'beginner' ? 'As good as the coach\'s choice.' : `As good as the coach's choice, ${best}.`
+      : `A sound move. ${passed ? 'Passing' : best} was slightly better.`;
   }
   // A better way to play here, or a bigger move somewhere else: they're different lessons.
   const where = whereBetter(g.move, g.bestMove);
-  const place = where === 'here' ? ', the better move here' : '';
-  const area = where === 'elsewhere' ? ` The bigger move was in another area: the ${regionName(g.bestMove, level)}.` : '';
+  const place = where === 'here' ? ', nearby' : '';
+  const area = where === 'elsewhere' ? ` That's in a bigger area: the ${regionName(g.bestMove, level)}.` : '';
   if (level === 'beginner') {
     // A high win chance and a mistake aren't a contradiction: say so.
-    const winning = g.winrate >= 0.9 ? ' You\'re still winning, but this gives away points you could have kept.' : '';
-    return (passed ? 'The coach would have <b>passed</b>.' : `The coach would have played ${best}${place}.${area}`) + winning;
+    const winning = g.winrate >= 0.9 ? ' You\'re still winning, but this gave points away.' : '';
+    return (passed ? 'Better: <b>pass</b>.' : `Better: ${best}${place}.${area}`) + winning;
   }
   if (g.ptLoss < 0.5) {
     return level === 'strong' ? `Keeps about the same score as ${best}, but the win chance drops ${Math.round(g.wrLoss * 100)}%.`
@@ -148,7 +148,7 @@ export function ignoreNote(board, aiMove, an, level) {
     if (c === player && libs.length === 1) return null;
     if (candidates.some(q => libs.includes(q))) return null;
   }
-  return `You don't need to answer this directly. The biggest move now is around the ${regionName(top.move, level)}.`;
+  return `No need to answer this directly. The biggest move is around the ${regionName(top.move, level)}.`;
 }
 
 // Find it yourself: the explanation lines minus any that would give the answer
@@ -177,14 +177,14 @@ export function whyMove(board, move, ctx) {
 export function betterLine(board, best, ctx) {
   if (best === PASS || !ctx.reads.after) return null;
   const why = whyMove(board, best, ctx), at = ptName(best);
-  if (why) return `Why ${at} is better: ${why[0].toLowerCase()}${why.slice(1)}`;
+  if (why) return `Why ${at}: ${why[0].toLowerCase()}${why.slice(1)}`;
   if (!ctx.reads.played) return null;
   // Otherwise the area where the two moves differ most.
   const s = board.toPlay === BLACK ? 1 : -1, gain = new Array(9).fill(0);
   ctx.reads.after.ownership.forEach((o, i) => { gain[((i / 27) | 0) * 3 + (((i % 9) / 3) | 0)] += (o - ctx.reads.played.ownership[i]) * s; });
   const r = gain.indexOf(Math.max(...gain)), w = words(ctx);
   if (gain[r] < 1) return null;
-  return `Why ${at} is better: ${w.subj(board.toPlay)} would keep more of the ${REGION_NAMES[ctx.level === 'beginner' ? 'beginner' : 'other'][r]}.`;
+  return `Why ${at}: ${w.subj(board.toPlay)} would keep more of the ${REGION_NAMES[ctx.level === 'beginner' ? 'beginner' : 'other'][r]}.`;
 }
 
 // One verb for regions of the same kind: "claims the upper side and the upper-left corner".
@@ -200,11 +200,11 @@ function regionPhrase(regions, level, w, mover) {
 }
 
 const SHAPES = {
-  contact: ['Attaches to an enemy stone (contact play).', 'Plays right next to an enemy stone. A fight can start here, so count liberties.'],
+  contact: ['Attaches to an enemy stone (contact play).', 'Plays right next to an enemy stone. A fight can start, so count liberties.'],
   // Blocking and playing in open space say nothing the board doesn't: no line.
   block: [],
-  extend: ['Extends solidly from its own stones.', 'Joins stones of the same color. Stones joined along a line can\'t be cut apart.'],
-  diagonal: ['Diagonal move — flexible shape that is hard to cut.', 'A diagonal move: flexible and hard to cut.'],
+  extend: ['Extends solidly from its own stones.', 'Joins stones along a line, so they can\'t be cut apart.'],
+  diagonal: ['Diagonal move: flexible and hard to cut.'],
   opening: ['Opening move staking out a big area.'],
   lowOpening: ['An opening move this low claims little space.'],
   open: [],
@@ -310,27 +310,27 @@ export function describe(facts, ctx) {
           : `${cap(w.stones(opp, f.stones))} ${was} already dead: attacking ${it} gains little.`);
         break;
       }
-      case 'connect': out.push(`Connects ${f.groups} groups into one.${B ? ' Joined stones share liberties, so they are harder to capture.' : ''}`); break;
+      case 'connect': out.push(`Connects ${f.groups} groups into one.${B ? ' They share liberties now, so they\'re harder to capture.' : ''}`); break;
       case 'alreadyConnected': {
         if (!ctx.shown || tactical) break; // a needless connection or a solid one depends on the grade
         const bamboo = f.via === 'bamboo';
         if (!ctx.shown.flagged) out.push(bamboo ? 'Makes the bamboo joint solid.' : 'Makes the diagonal connection solid.');
         else if (B) {
-          const how = bamboo ? `: there were two gaps between them, and if ${w.subj(opp)} ${w.verb(opp, 'play', 'plays')} in one, ${w.subj(mover)} can fill the other` : ' diagonally';
-          out.push(`${cap(w.poss(mover))} stones were already safely connected${how}. Filling in between them makes a clumsy shape called an empty triangle.`);
+          const how = bamboo ? `: with two gaps between them, one is always left` : ' diagonally';
+          out.push(`${cap(w.poss(mover))} stones were already connected${how}. Filling in makes a clumsy shape, an empty triangle.`);
         } else out.push(`${cap(w.poss(mover))} stones were already connected ${bamboo ? 'by a bamboo joint' : 'diagonally'}, so connecting here makes an empty triangle.`);
         break;
       }
       case 'emptyTriangle':
         if (!flagged || tactical || find('alreadyConnected')) break;
-        out.push(B ? 'Makes an empty triangle: three stones bunched in an L. It\'s a slow shape with few liberties.'
+        out.push(B ? 'Makes an empty triangle: three stones in an L, with few liberties.'
           : 'Makes an empty triangle, an inefficient shape.');
         break;
-      case 'cut': out.push(B ? `Cuts ${w.poss(opp)} stones into separate groups, which makes them weaker.` : `Cuts ${w.poss(opp)} stones apart.`); break;
+      case 'cut': out.push(B ? `Cuts ${w.poss(opp)} stones apart, which makes them weaker.` : `Cuts ${w.poss(opp)} stones apart.`); break;
       case 'stoneLost': {
         if (!ctx.shown) break; // sacrifice or loss depends on the grade
         const it = f.stones > 1 ? 'group' : 'stone';
-        if (!ctx.shown.flagged) out.push(B ? `This ${it} will probably be captured, but giving it up helps elsewhere (a sacrifice).` : `Sacrifices this ${it}: it will be captured, but it gains elsewhere.`);
+        if (!ctx.shown.flagged) out.push(B ? `This ${it} will probably be captured, but it helps elsewhere (a sacrifice).` : `Sacrifices this ${it}: it will be captured, but it gains elsewhere.`);
         else out.push(B ? `${cap(w.subj(opp))} can capture this ${it}.` : `This ${it} is likely to be captured.`);
         break;
       }
@@ -342,12 +342,12 @@ export function describe(facts, ctx) {
       case 'selfAtari': {
         if (ctx.intent) break; // "careful" is advice for the mover, not about the opponent's idea
         const it = f.stones > 1 ? 'group' : 'stone';
-        out.push(B ? `Careful: this ${it} now has only 1 liberty, so it can be captured.` : `Careful: this ${it} is now in atari — it can be captured.`);
+        out.push(B ? `Careful: this ${it} now has only 1 liberty, so it can be captured.` : `Careful: this ${it} is now in atari, so it can be captured.`);
         break;
       }
-      case 'fewLibs': if (!ctx.intent) out.push(B ? `${cap(w.poss(mover))} group now has 2 liberties. Careful.` : 'The group has only 2 liberties — watch out for atari.'); break;
+      case 'fewLibs': if (!ctx.intent) out.push(B ? `${cap(w.poss(mover))} group now has 2 liberties. Careful.` : 'The group has only 2 liberties. Watch out for atari.'); break;
       case 'ownEye': if (!ctx.intent) out.push(B ? 'Fills its own eye. A group needs two eyes to live, so this can kill it.'
-        : `Fills its own eye — usually a waste, and can kill ${mover === ctx.you ? 'your' : 'its'} own group.`); break;
+        : `Fills its own eye. That's usually a waste, and can kill ${mover === ctx.you ? 'your' : 'its'} own group.`); break;
       case 'separates': if (ctx.intent) out.push(`Aims to cut ${w.poss(opp)} stones apart.`); break;
       case 'shape': {
         const badShape = find('emptyTriangle') && flagged; // don't call it solid as well
@@ -355,7 +355,7 @@ export function describe(facts, ctx) {
         if (said.length && !threat && !purpose && !find('cut') && !(ctx.intent && find('separates')) && !badShape) out.push(said[B ? said.length - 1 : 0]);
         break;
       }
-      case 'firstLine': if (flagged) out.push('First-line moves are usually small this early in the game.'); break;
+      case 'firstLine': if (flagged) out.push('First-line moves are usually small this early.'); break;
       case 'threat': {
         const t = f.what;
         const what = t.type === 'capture' ? `capture ${w.stones(opp, t.stones)}`
@@ -387,18 +387,16 @@ export function describe(facts, ctx) {
         // The value is against passing, which only strong players read as a move's size.
         const size = S && f.value >= 2 ? ` (+${Math.round(f.value)})` : '';
         const answered = sente && init.reply !== PASS;
-        // What the area word means for the player, in plain words.
-        const so = !B || kinds.length > 1 ? '' : { protects: `. Left alone, ${w.subj(opp)} could take some of it`, builds: ', a first step to owning it', claims: `, which should now be ${mover === ctx.you ? 'yours' : `${w.poss(mover)}`}`, reduces: '' }[kinds[0]];
-        if (B) out.push(answered ? `After ${w.subj(opp)} ${w.verb(opp, 'answer', 'answers')}, this ${what}${so}.` : `This ${what}${so}.`);
-        else if (S) out.push(answered ? `After ${ptName(init.reply)} it ${what}${size}.` : `It ${what}${size}.`);
+        if (B) out.push(answered ? `After ${w.subj(opp)} ${w.verb(opp, 'answer', 'answers')}, this ${what}.` : `${cap(what)}.`);
+        else if (S) out.push(answered ? `After ${ptName(init.reply)} it ${what}${size}.` : `${cap(what)}${size}.`);
         else out.push(answered
           ? `Once ${w.subj(opp)} ${w.verb(opp, 'answer', 'answers')} at ${ptName(init.reply)}, it ${what}${size}, and ${w.subj(mover)} ${w.verb(mover, 'get', 'gets')} to play elsewhere next (sente).`
-          : `It ${what}${size}.`);
+          : `${cap(what)}${size}.`);
         break;
       }
       case 'otherwise':
         // The opponent's own best move was this same point (purposeFacts): a key point for both.
-        out.push(S ? `${cap(w.poss(opp))} key point too.` : `${cap(w.subj(opp))} wanted to play here too${B ? ', so it matters to both sides' : ''}.`);
+        out.push(S ? `${cap(w.poss(opp))} key point too.` : `${cap(w.subj(opp))} wanted to play here too.`);
         break;
     }
   }

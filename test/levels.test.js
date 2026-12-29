@@ -76,6 +76,7 @@ test('LEVELS: nine levels on KataGo, Dragon at 128 visits, Phoenix thinking long
     assert.ok(l.playouts > 0, `${l.name} keeps its built-in fallback`);
   }
   const dragon = LEVELS[7], phoenix = LEVELS[8];
+  assert.ok(LEVELS.every(l => l.rank), 'every level says about how strong it is');
   assert.deepEqual([dragon.kata.visits, dragon.kata.temp], [128, 0]);
   assert.ok(phoenix.kata.visits > 128 && phoenix.maxTime === 10000);
   assert.equal(phoenix.playouts, dragon.playouts, 'Phoenix falls back to built-in Dragon');
