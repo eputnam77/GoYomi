@@ -102,13 +102,15 @@
     </section>
 
     <section class="card">
-      <h2>Game graph <span class="muted small">click to jump</span></h2>
+      <details class="fold-card" data-fold="graph" open>
+      <summary><h2>Win chance by move</h2> <span class="muted small">click to jump</span></summary>
       <div id="graph" class="graph" role="img" aria-label="Game graph: the expected score after each move, with mistakes marked. Click it to jump to a move; the arrow keys step through the game."></div>
       <div class="legend">
         <span><i class="lg-wr"></i>Black win %</span>
         <span><i class="lg-score"></i>Score lead</span>
         <span><i class="lg-dot" style="background:#e07b2c"></i>Mistake</span>
       </div>
+      </details>
       <div id="review" class="review"></div>
     </section>
 

@@ -21,7 +21,7 @@ function question(q, turn) {
 }
 
 function areaList({ areas, mayPass }) {
-  return areas ? `<div class="tr-areas"><p>${clueIntro(mayPass)}${mayPass ? '' : ' Look there first, then choose a point.'}</p><ul class="explain">${areas.map(a => `<li><b>${a.name[0].toUpperCase()}${a.name.slice(1)}</b>: ${a.fact}.</li>`).join('')}</ul></div>` : '';
+  return areas ? `<div class="tr-areas"><p>${clueIntro(mayPass)}</p><ul class="explain">${areas.map(a => `<li><b>${a.name[0].toUpperCase()}${a.name.slice(1)}</b>: ${a.fact}.</li>`).join('')}</ul></div>` : '';
 }
 
 // What the numbers on the stones mean: shown until the player has read it.
@@ -43,7 +43,7 @@ export function trainerHtml(trainer, ctx) {
   const response = turn.response ? `<p class="tr-response ${turn.response.result}">${turn.response.text}</p>` : '';
   const where = canAskWhere(turn) && !turn.areas && button('where', 'Give me a clue', { primary: trainer.nudge });
   switch (turn.stage) {
-    case 'waiting': return ask('The AI is playing.') + help('Watch where it goes, and ask yourself what it wants there.');
+    case 'waiting': return ask('The AI is playing.') + help('Watch its move. What does it want?');
     case 'reading': return ask('Look over the whole board.') + help('I\'m reading the position. You can also just play.');
     case 'asking': return response + question(q, turn);
     case 'after': return question(q, turn);

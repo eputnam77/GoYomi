@@ -159,7 +159,7 @@ test('a clue doesn\'t promise a best move when passing may be best', () => {
     const html = trainerHtml(h.trainer, { board: h.game.current.board, depth: 12, me: BLACK });
     for (const text of [html, h.log.said.at(-1)]) {
       assert.equal(/The best move is in one/.test(text), !pass);
-      assert.equal(/nothing is left to gain, pass/.test(text), pass);
+      assert.equal(/If not, pass/.test(text), pass);
     }
   }
 });

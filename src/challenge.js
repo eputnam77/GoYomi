@@ -82,9 +82,9 @@ export function recoveredNote(first, played, level, you) {
 export function openingAdvice({ board, depth, me }) {
   if (depth > 1) return '';
   const stones = groupsOf(board, me).length, theirs = groupsOf(board, 3 - me).length;
-  if (!stones && !theirs) return 'Your first move. On a small board the center, E5, is the simplest strong start: it reaches every corner. The points right beside it, like E4 or D5, are just as good. Stay off the outer two lines for now.';
-  if (stones) return 'Your first move. Your handicap stones already hold the key points, so play between them: stay connected and claim the open area.';
-  return 'Your first move. Take a big open area: leave a little space from their stones, and stay off the outer two lines for now.';
+  if (!stones && !theirs) return 'Your first move. Try the center, E5: it reaches every corner. E4 and D5 are just as good. Stay off the outer two lines for now.';
+  if (stones) return 'Your first move. Your handicap stones hold the key points. Play between them: stay connected, and claim the open area.';
+  return 'Your first move. Take a big open area, a little away from their stones. Stay off the outer two lines for now.';
 }
 
 // ------------------------------------------------------------------ a clue: where to look
@@ -100,7 +100,7 @@ export function mayPass(an) {
 
 // What a clue says about its areas. The wording for a board that may be finished
 // holds whether or not it is, so it doesn't give away that passing is best.
-export const clueIntro = pass => pass ? 'If a move is still worth playing, it\'s in one of these areas. If nothing is left to gain, pass.'
+export const clueIntro = pass => pass ? 'If any move is worth playing, it\'s in one of these areas. If not, pass.'
   : 'The best move is in one of these areas.';
 
 // Areas worth a look, in board order, each with a fact. One has the coach's

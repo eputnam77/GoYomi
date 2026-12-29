@@ -63,6 +63,8 @@ Files in `tools/` are standalone scripts with usage in their header comments. Af
 
 **AI levels.** `LEVELS` in `coach.js` has a KataGo recipe per level (`kata`: visits, temperature, miss rate) used by `chooseKataMove`, plus built-in fallback fields used by `chooseMove`. The values are calibrated by self-play.
 
+**Coach's words.** What the coach says is short, plain American English, the same in all four trainers: a grade (Best, Good, Not the best, Mistake, Big mistake), bullets that start with a verb ("Claims the left side."), then "Better: ...".
+
 **Accessibility** is a core feature: the game is playable by keyboard and screen reader. User-visible events should also be announced (`announce.js`, with phrasing in `access.js`), and `render` code uses `setHTML` so that unchanged DOM, and focus, are preserved.
 
 ## Gotchas
