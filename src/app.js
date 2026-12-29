@@ -1654,7 +1654,7 @@ function openNewGame() {
 
 function setupDialog() {
   $('#levelList').innerHTML = LEVELS.map((l, i) =>
-    `<label class="level"><input type="radio" name="level" value="${i}"><span><b>${i + 1} · ${l.name}</b><small>${l.blurb}</small></span></label>`).join('');
+    `<label class="level"><input type="radio" name="level" value="${i}"><span><b>${i + 1} · ${l.name} (${l.rank})</b><small>${l.blurb}</small></span></label>`).join('');
   const dlg = $('#newGameDlg'), f = dlg.querySelector('form');
   // Guarded: for a few minutes after a deploy a visitor can have the older page with this script.
   const cancel = $('#dlgCancel');
@@ -1704,7 +1704,7 @@ function setupControls() {
     scheduleCoach();
     save(); render();
   });
-  $('#optLevel').innerHTML = LEVELS.map((l, i) => `<option value="${i}">${i + 1} · ${l.name}</option>`).join('');
+  $('#optLevel').innerHTML = LEVELS.map((l, i) => `<option value="${i}">${i + 1} · ${l.name} (${l.rank})</option>`).join('');
   // Picked with a pointer, it gives the arrow keys back to the game.
   let pointed = false;
   $('#optLevel').onpointerdown = () => { pointed = true; };
