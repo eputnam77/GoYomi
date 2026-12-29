@@ -325,6 +325,39 @@ test('Engine: two failures in a row give null each and one report each, nothing 
   Engine.onError = null;
 });
 
+test('Engine: a worker that never answers settles its search, and the next one gets a new worker', { timeout: 3000 }, async () => {
+  stubs.length = 0;
+  const errors = [];
+  Engine.onError = (name, msg) => errors.push(msg);
+  await logged(async () => {
+    const e = new Engine('t', { stallMs: 100, startupMs: 100 });
+    assert.equal(await e.search({}, { playouts: 10 }), null);
+    assert.ok(stubs[0].terminated);
+    assert.equal(e.busy, false);
+    const p = e.search({}, { playouts: 10 });
+    done(stubs[1], result(10));
+    assert.equal((await p).playouts, 10);
+    await wait(250); // idle: silence is fine
+  });
+  assert.deepEqual(errors, ['it stopped responding']);
+  Engine.onError = null;
+});
+
+test('Engine: a slow worker is left alone while it loads and while its heartbeat comes', { timeout: 5000 }, async () => {
+  stubs.length = 0;
+  const errors = [];
+  Engine.onError = (name, msg) => errors.push(msg);
+  const e = new Engine('t', { stallMs: 300, startupMs: 2000 });
+  const p = e.search({}, { playouts: 10, reportMs: 0 });
+  await wait(600); // still loading: longer than the stall limit
+  for (let i = 0; i < 8; i++) { stubs[0].onmessage({ data: { type: 'alive' } }); await wait(100); }
+  assert.equal(e.busy, true);
+  done(stubs[0], result(10));
+  assert.equal((await p).playouts, 10);
+  assert.deepEqual(errors, []);
+  Engine.onError = null;
+});
+
 test('EnginePool: each engine recovers by itself', { timeout: 2000 }, async () => {
   stubs.length = 0;
   Engine.onError = null;

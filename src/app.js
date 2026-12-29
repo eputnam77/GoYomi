@@ -12,6 +12,7 @@ import { linkPoints, pointReadout, movePhrase, plainText, positionPhrase, result
 import { initAnnouncer, announce, speak, hush, setSpeech, setSpeechRate, repeatLast, speechAvailable } from './announce.js';
 import { renderGraph } from './graph.js';
 import { safeStorage } from './storage.js';
+import { STORE, readSave, unreadableSave } from './save.js';
 import { createTrainer, GUIDES } from './trainer.js';
 import { trainingStore, reviewOf } from './training.js';
 import { fewLibertiesNote } from './questions.js';
@@ -20,11 +21,10 @@ import { stoneSound, playSound, setSoundEnabled, SOUNDS, ZZFXSound } from './sou
 
 const $ = s => document.querySelector(s);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const STORE = 'goYomi.v1';
-const OLD_STORE = 'goDojo.v1'; // autosaves from before the rename
 // Every save and load goes through this: in memory when the browser's storage is blocked.
 const storage = safeStorage(() => localStorage);
 const training = trainingStore(storage);
+const unreadable = unreadableSave(storage);
 const SPEECH_RATES = [0.8, 1, 1.2, 1.4];
 
 const TOGGLES = [
@@ -81,6 +81,7 @@ let flashMsg = null, flashTimer = 0;
 let aiNode = null, aiToken = 0;
 let aiBest = false;          // the current AI search is the "AI move" button's full-strength move
 let aiForce = false;         // ...and was asked for even though it isn't the AI's turn
+let aiStuck = null;          // the position the AI failed to move in, until it tries again
 let coachJobs = [];          // per coach engine: the work item it is reading (see coachQueue)
 let restoreScoring = null;   // a counting screen to reopen after loading
 let locatePt = null;         // a point the player is hovering in the coach's text
@@ -167,6 +168,16 @@ function flash(text, kind = '') {
   flashTimer = setTimeout(() => { flashMsg = null; renderStatus(); }, 5000);
   renderStatus();
   speak(text);
+}
+
+// An error nobody expected: said once, in place of nothing at all.
+let errorSaid = false;
+function reportError() {
+  if (errorSaid) return;
+  errorSaid = true;
+  const text = 'Something went wrong. If the game seems stuck, reload the page.';
+  // Before the game exists, or if drawing is what broke, the line is written directly.
+  try { flash(text, 'bad'); } catch { $('#message').textContent = text; }
 }
 
 // ------------------------------------------------------------------ engines
@@ -450,8 +461,9 @@ function cancelAI() {
 
 // The engine for an AI move: KataGo whenever it runs here (every level uses
 // it; the "AI move" button follows the coach's engine), else the built-in one.
-async function aiEngine(best) {
-  if (best && settings.coachEngine !== 'katago') return builtin.opponent;
+// own: the built-in one, whatever else runs.
+async function aiEngine(best, own) {
+  if (own || best && settings.coachEngine !== 'katago') return builtin.opponent;
   startKata();
   if (kata.state === 'loading') await kata.host.ready;
   return kata.state === 'ready' ? kata.opponent : builtin.opponent;
@@ -460,18 +472,35 @@ async function aiEngine(best) {
 // force: play even when it isn't the AI's turn (the "AI move" button, replays).
 // best: play the coach's best move at full strength instead of the level's
 // sampled move, reusing the coach's reading of this position when it has one.
-async function aiMove(force = false, best = false) {
+// own: a second try, on the built-in engine, after the first one failed.
+async function aiMove(force = false, best = false, own = false) {
   const node = game.current;
   if (aiNode || mode !== 'play' || game.isOver(node)) return;
   if (!force && !isAITurn(node)) return;
   const token = ++aiToken;
+  aiStuck = null;
+  try { await findAndPlay(node, token, { force, best, own }); } catch (err) {
+    console.error('AI move failed', err);
+    if (token !== aiToken) return; // canceled meanwhile: nobody is waiting for it
+    cancelAI();
+    if (game.current !== node) { reportError(); return; } // the move was played; what followed it failed
+    if (!own) { aiMove(force, best, true); return; }
+    aiStuck = node;
+    render();
+    announce(AI_STUCK);
+  }
+}
+const AI_STUCK = 'The AI couldn\'t move. Press "AI move" to try again.';
+
+// Throws when no move could be found; aiMove deals with it.
+async function findAndPlay(node, token, { force, best, own }) {
   const color = node.board.toPlay;
   const lv = best ? { playouts: settings.coachPlayouts, temp: 0, blunder: 0 } : level();
   aiNode = node; aiBest = best; aiForce = force;
   if (best) node.helped = true; // the "AI move" button plays the coach's move: not found by the player
   render();
   const t0 = performance.now();
-  const opponent = await aiEngine(best);
+  const opponent = await aiEngine(best, own);
   if (token !== aiToken) return;
   const kind = opponent === builtin.opponent ? 'builtin' : 'katago';
   // Without KataGo each level plays as its built-in namesake (Phoenix as Dragon).
@@ -492,8 +521,9 @@ async function aiMove(force = false, best = false) {
   const wait = 450 - (performance.now() - t0);
   if (wait > 0) await sleep(wait);
   if (token !== aiToken) return;
+  if (!results || !passInfo) throw new Error('the engine gave no answer');
   aiNode = null;
-  if (!results || !passInfo || game.current !== node) { render(); return; }
+  if (game.current !== node) { render(); return; }
   if (!node.analysis && effort(results) >= 1500 && kindOf(results) === coachKind()) node.analysis = results;
   let move = shouldPass(game, passInfo, color) ? PASS : onKata ? chooseKataMove(results, lv.kata) : chooseMove(results, lv);
   if (move !== PASS && !game.check(move).ok) {
@@ -1462,6 +1492,7 @@ function renderStatus() {
   else if (flashMsg) { text = flashMsg.text; kind = flashMsg.kind; }
   else if (scoring) text = scoring.pending ? 'Counting…' : 'Click groups to mark them dead or alive.';
   else if (aiNode) text = aiBest ? 'Finding the best move…' : kata.state === 'loading' ? `Loading KataGo, the AI's network…` : `${aiLabel()} is thinking…`;
+  else if (aiStuck === node) { text = AI_STUCK; kind = 'bad'; }
   else if (resigned) text = `${colorName(resigned)} resigned.`;
   else if (game.isOver(node)) text = 'Both players passed. The game is over.';
   else {
@@ -1480,6 +1511,8 @@ function renderStatus() {
 const pathOf = node => { const p = []; for (let n = node; n.parent; n = n.parent) p.unshift(n.parent.children.indexOf(n)); return p; };
 
 function save() {
+  // An unreadable save with no copy elsewhere stays where it is.
+  if (!unreadable.safe) { kept(false); return; }
   let written = false;
   try {
     // Every counted position keeps the player's dead/alive marks.
@@ -1509,47 +1542,47 @@ function kept(written) {
   if (notSaved) flash(NOT_SAVED);
 }
 
+// The line about a save that couldn't be read, with its copy to download.
+function renderUnreadable() { $('#unreadable').hidden = unreadable.text === null; }
+
+function download(text, name, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+// Settings as stored, with anything missing or unusable put back to its default.
+function useSettings(stored) {
+  settings = { ...structuredClone(DEFAULTS), ...stored, show: { ...DEFAULTS.show, ...stored.show } };
+  settings.level = Math.min(LEVELS.length - 1, Math.max(0, settings.level | 0));
+  // Quick / Normal / Deep were 8k / 24k / 80k before the coach read each position in one tree.
+  settings.coachPlayouts = { 8000: 16000, 24000: 48000, 80000: 120000 }[settings.coachPlayouts] || settings.coachPlayouts;
+  if (![16000, 48000, 120000].includes(settings.coachPlayouts)) settings.coachPlayouts = DEFAULTS.coachPlayouts;
+  if (!['katago', 'builtin'].includes(settings.coachEngine)) settings.coachEngine = DEFAULTS.coachEngine;
+  // On/off settings (and the overlays) are true or false, else their default:
+  // stored junk mustn't, say, turn the coach off for good.
+  for (const k of Object.keys(DEFAULTS)) if (typeof DEFAULTS[k] === 'boolean' && typeof settings[k] !== 'boolean') settings[k] = DEFAULTS[k];
+  for (const k of Object.keys(DEFAULTS.show)) if (typeof settings.show[k] !== 'boolean') settings.show[k] = DEFAULTS.show[k];
+  if (![0, BLACK, WHITE].includes(settings.lastHuman)) settings.lastHuman = DEFAULTS.lastHuman;
+  if (!COACH_FOR.some(o => o.key === settings.coachFor)) settings.coachFor = DEFAULTS.coachFor;
+  if (![0, BLACK, WHITE].includes(settings.human)) settings.human = DEFAULTS.human;
+  if (![0, 2, 3, 4, 5].includes(settings.handicap)) settings.handicap = DEFAULTS.handicap;
+  if (!Number.isFinite(settings.komi)) settings.komi = DEFAULTS.komi;
+  if (!GUIDES.some(o => o.key === settings.guide)) settings.guide = DEFAULTS.guide;
+  if (!SPEECH_RATES.includes(settings.speechRate)) settings.speechRate = DEFAULTS.speechRate;
+  if (!settings.folds || typeof settings.folds !== 'object') settings.folds = {};
+}
+
+// Restores the settings and the game, each if it can be read. False: no game.
 function load() {
-  try {
-    const d = JSON.parse(storage.getItem(STORE) || storage.getItem(OLD_STORE));
-    if (!d) return false;
-    settings = { ...structuredClone(DEFAULTS), ...d.settings, show: { ...DEFAULTS.show, ...(d.settings && d.settings.show) } };
-    settings.level = Math.min(LEVELS.length - 1, Math.max(0, settings.level | 0));
-    // Quick / Normal / Deep were 8k / 24k / 80k before the coach read each position in one tree.
-    settings.coachPlayouts = { 8000: 16000, 24000: 48000, 80000: 120000 }[settings.coachPlayouts] || settings.coachPlayouts;
-    if (![16000, 48000, 120000].includes(settings.coachPlayouts)) settings.coachPlayouts = DEFAULTS.coachPlayouts;
-    if (!['katago', 'builtin'].includes(settings.coachEngine)) settings.coachEngine = DEFAULTS.coachEngine;
-    // On/off settings (and the overlays) are true or false, else their default:
-    // stored junk mustn't, say, turn the coach off for good.
-    for (const k of Object.keys(DEFAULTS)) if (typeof DEFAULTS[k] === 'boolean' && typeof settings[k] !== 'boolean') settings[k] = DEFAULTS[k];
-    for (const k of Object.keys(DEFAULTS.show)) if (typeof settings.show[k] !== 'boolean') settings.show[k] = DEFAULTS.show[k];
-    if (![0, BLACK, WHITE].includes(settings.lastHuman)) settings.lastHuman = DEFAULTS.lastHuman;
-    if (!COACH_FOR.some(o => o.key === settings.coachFor)) settings.coachFor = DEFAULTS.coachFor;
-    if (![0, BLACK, WHITE].includes(settings.human)) settings.human = DEFAULTS.human;
-    if (![0, 2, 3, 4, 5].includes(settings.handicap)) settings.handicap = DEFAULTS.handicap;
-    if (!Number.isFinite(settings.komi)) settings.komi = DEFAULTS.komi;
-    if (!GUIDES.some(o => o.key === settings.guide)) settings.guide = DEFAULTS.guide;
-    if (!SPEECH_RATES.includes(settings.speechRate)) settings.speechRate = DEFAULTS.speechRate;
-    if (!settings.folds || typeof settings.folds !== 'object') settings.folds = {};
-    game = Game.fromSGF(d.sgf);
-    gameId = typeof d.gameId === 'string' && d.gameId ? d.gameId : String(Date.now());
-    const list = v => Array.isArray(v) ? v : [];
-    let n = game.root;
-    for (const i of list(d.path)) { if (!n.children[i]) break; n = n.children[i]; }
-    game.goTo(n);
-    resigned = [BLACK, WHITE].includes(d.resigned) ? d.resigned : 0;
-    const at = path => { let n = game.root; for (const i of list(path)) { if (!n.children[i]) return null; n = n.children[i]; } return n; };
-    for (const e of list(d.dead)) {
-      const n = e && at(e.path);
-      // Only stones actually on that board can be marked dead.
-      if (n) n.scoredDead = new Set(list(e.points).filter(p => n.board.color[p] === BLACK || n.board.color[p] === WHITE));
-    }
-    restoreScoring = d.scoring ? at(d.scoring) : null;
-    return true;
-  } catch (e) {
-    console.warn('Could not restore saved game', e);
-    return false;
-  }
+  const { settings: stored, saved, damaged } = readSave(storage);
+  if (stored) useSettings(stored);
+  if (damaged !== null) unreadable.keep(damaged); // before anything is saved over it
+  if (!saved) return false;
+  ({ game, gameId, resigned, scoring: restoreScoring } = saved);
+  return true;
 }
 
 function exportSGF() {
@@ -1559,11 +1592,7 @@ function exportSGF() {
     : counted ? counted.text.replace('Draw (jigo)', '0') : '';
   // The line on show is written as the main line (the result is its result); other lines stay as variations.
   const text = game.toSGF({ black: name(BLACK), white: name(WHITE), result, main: end });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type: 'application/x-go-sgf' }));
-  a.download = `goyomi-${new Date().toISOString().slice(0, 10)}.sgf`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  download(text, `goyomi-${new Date().toISOString().slice(0, 10)}.sgf`, 'application/x-go-sgf');
 }
 
 function importSGF(text) {
@@ -1773,6 +1802,14 @@ function setupControls() {
   $('#btnResign').onclick = resignOrScore;
   $('#btnNew').onclick = openNewGame;
   $('#btnExport').onclick = exportSGF;
+  $('#btnUnreadable').onclick = () => download(unreadable.text, 'goyomi-unreadable-save.json', 'application/json');
+  $('#btnUnreadableDelete').onclick = () => {
+    unreadable.remove();
+    renderUnreadable();
+    save();
+    flash('The unreadable save was deleted.');
+    $('#btnNew').focus(); // the button pressed is gone
+  };
   $('#btnImport').onclick = () => $('#fileInput').click();
   $('#fileInput').onchange = async e => {
     const file = e.target.files[0];
@@ -1822,10 +1859,15 @@ function setupControls() {
 
 // ------------------------------------------------------------------ boot
 
+// Last resort for errors nothing else handled (they're in the console too).
+// Ones without an error object are other sites' scripts or browser notices.
+addEventListener('error', e => { if (e.error) reportError(); });
+addEventListener('unhandledrejection', reportError);
 initAnnouncer($('#announcer'));
 setupControls();
 setupDialog();
-if (!load()) { game = new Game({ komi: settings.komi, handicap: settings.handicap }); gameId = String(Date.now()); }
+const loaded = load();
+if (!loaded) { game = new Game({ komi: settings.komi, handicap: settings.handicap }); gameId = String(Date.now()); }
 setSoundEnabled(settings.sound);
 setSpeech(settings.speak);
 setSpeechRate(settings.speechRate);
@@ -1833,6 +1875,8 @@ syncOptions();
 useCoachEngine();
 afterChange();
 if (restoreScoring && restoreScoring === game.current) enterScoring(true);
+renderUnreadable();
+if (!loaded && unreadable.text !== null) flash('Your saved game couldn\'t be read, so this is a new one. The old save is kept: see Settings.', 'bad');
 
 // Handy for debugging from the console.
 window.dojo = {

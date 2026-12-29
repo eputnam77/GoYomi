@@ -4,8 +4,13 @@ import { BLACK } from './board.js';
 import { PLAYOUTS_PER_VISIT } from './coach.js';
 
 export class Engine {
-  constructor(name) {
+  // stallMs: how long the worker may stay silent with a search waiting before it
+  // counts as broken (it sends a heartbeat while searching). startupMs: the same
+  // until it is first heard from, as its code may still be downloading.
+  constructor(name, { stallMs = 30000, startupMs = 60000 } = {}) {
     this.name = name;
+    this.stallMs = stallMs;
+    this.startupMs = startupMs;
     this.nextId = 1;
     this.pending = null;
     this.start();
@@ -18,20 +23,35 @@ export class Engine {
   start() {
     const worker = this.worker = new Worker(new URL('./engine-worker.js', import.meta.url), { type: 'module' });
     this.failed = false;
+    this.started = false;
     const mine = () => this.worker === worker && !this.failed;
-    worker.onmessage = e => { if (mine()) this.onMessage(e.data); };
-    worker.onerror = e => {
-      if (!mine()) return;
-      console.error(`${this.name} worker error`, e.message);
-      this.failed = true;
-      try { worker.terminate(); } catch { /* already gone */ }
-      // Fail the running search instead of leaving the caller waiting forever.
-      const job = this.pending;
-      this.pending = null;
-      if (job) job.resolve(null);
-      if (Engine.onError) Engine.onError(this.name, e.message || 'failed to load');
-    };
+    worker.onmessage = e => { if (mine()) { this.started = true; this.quiet = 0; this.onMessage(e.data); } };
+    worker.onerror = e => { if (mine()) this.fail(e.message || 'failed to load'); };
   }
+
+  fail(message) {
+    console.error(`${this.name} worker error`, message);
+    this.failed = true;
+    try { this.worker.terminate(); } catch { /* already gone */ }
+    // Fail the running search instead of leaving the caller waiting forever.
+    const job = this.pending;
+    this.end();
+    if (job) job.resolve(null);
+    if (Engine.onError) Engine.onError(this.name, message);
+  }
+
+  // Minds the silence while a search waits. Counted in ticks, not by the clock:
+  // after the computer sleeps, the worker gets its chance to speak first.
+  watch() {
+    const tick = this.stallMs / 10;
+    this.quiet = 0;
+    this.watchdog = setInterval(() => {
+      if (++this.quiet * tick >= (this.started ? this.stallMs : this.startupMs)) this.fail('it stopped responding');
+    }, tick);
+  }
+
+  // No search is waiting any more.
+  end() { this.pending = null; clearInterval(this.watchdog); }
 
   search(position, { playouts = 10000, maxTime = 60000, onProgress = null, reportMs = 250 } = {}) {
     this.cancel();
@@ -39,6 +59,7 @@ export class Engine {
     const id = this.nextId++;
     return new Promise(resolve => {
       this.pending = { id, resolve, onProgress };
+      this.watch();
       this.worker.postMessage({ type: 'search', id, position, playouts, maxTime, reportMs });
     });
   }
@@ -47,7 +68,7 @@ export class Engine {
     if (!this.pending) return;
     this.worker.postMessage({ type: 'stop' });
     this.pending.resolve(null);
-    this.pending = null;
+    this.end();
   }
 
   get busy() { return !!this.pending; }
@@ -56,7 +77,7 @@ export class Engine {
     const job = this.pending;
     if (!job || msg.id !== job.id) return;
     if (msg.type === 'progress') { if (job.onProgress) job.onProgress(msg.results); return; }
-    if (msg.type === 'done') { this.pending = null; settle(job, msg.results); }
+    if (msg.type === 'done') { this.end(); settle(job, msg.results); }
   }
 }
 

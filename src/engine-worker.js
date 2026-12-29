@@ -4,7 +4,11 @@ import { Board } from './board.js';
 import { Search, seed } from './mcts.js';
 import { buildPosition } from './recipe.js';
 
-let job = null;
+// Sent this often while searching, whether or not the search reports progress:
+// engine-client.js takes a long silence for a broken worker.
+const BEAT_MS = 2000;
+
+let job = null, beat = 0;
 seed((Math.random() * 0xffffffff) >>> 0);
 
 const channel = new MessageChannel();
@@ -39,9 +43,11 @@ self.onmessage = e => {
       lastReport: 0,
       reportMs: msg.reportMs ?? 250,
     };
+    beat = job.started;
     yieldThen();
   }
 };
+postMessage({ type: 'alive' }); // loaded: from here on, silence means trouble
 
 function step() {
   stepQueued = false;
@@ -49,6 +55,7 @@ function step() {
   const j = job;
   j.search.run(Math.min(j.chunk, j.target - j.search.playouts));
   const now = performance.now();
+  if (now - beat >= BEAT_MS) { beat = now; postMessage({ type: 'alive' }); }
   const done = j.search.playouts >= j.target || now - j.started > j.maxTime;
   if (done || (j.reportMs && now - j.lastReport > j.reportMs)) {
     j.lastReport = now;

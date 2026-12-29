@@ -1,6 +1,6 @@
 # AI Reliability Architecture Implementation Plan
 
-Reviewed 2026-12-28 at `8f1e4c5` plus the uncommitted coached-turn work. This is a plan only: no code was changed for it.
+Reviewed 2026-12-28 at `8f1e4c5` plus the coached-turn work. Updated 2026-12-29: P0-1 to P0-5 are done. The findings describe the code as reviewed unless marked otherwise; each finished item has a **Status** line.
 
 **How the brief was applied.** It was written for Python CLI apps that call AI providers. GoYomi is a browser game in plain JavaScript with no server, no CLI product, no secrets and no language model. KataGo runs on the player's device. The goals carry over; the tools don't:
 
@@ -18,11 +18,11 @@ Reviewed 2026-12-28 at `8f1e4c5` plus the uncommitted coached-turn work. This is
 
 ### Summary
 
-The engine layer is in good shape and shouldn't be rebuilt. The weak points are around it: saved data is trusted too much, `app.js` and the page have no automated tests, and CI exists but has never run on this fork.
+The engine layer is in good shape and shouldn't be rebuilt. The weak points are around it: saved data is trusted too much, and `app.js` and the page have no automated tests. (Fixed since: damaged saves and training memory are handled, and CI runs.)
 
 ### Already solid
 
-- 280 tests pass. The coached-turn tests, which use randomness, passed 30 repeat runs with no flakes.
+- All tests pass (304 on 2026-12-29). The coached-turn tests, which use randomness, passed 30 repeat runs with no flakes.
 - KataGo has a startup timeout (60 s), a stall watchdog (30 s) and a heartbeat. With the network file blocked, the page said so and the game carried on with the built-in engine (tested).
 - A bad position ends one search, not the worker.
 - SGF import gives specific errors for bad records and refuses illegal moves.
@@ -33,34 +33,35 @@ The engine layer is in good shape and shouldn't be rebuilt. The weak points are 
 ### 1. Architecture and module boundaries
 
 - There are no import cycles, and the build fails if one appears. Go and teaching logic is kept free of the DOM.
-- `src/app.js` is the outlier: 1,829 lines holding state, engine scheduling, persistence, rendering and controls. It can't be imported in node, so none of it is unit tested.
+- `src/app.js` is the outlier: about 1,900 lines holding state, engine scheduling, persistence, rendering and controls. It can't be imported in node, so none of it is unit tested.
 - The rule "grade, then maybe read one more move, then grade again" is written twice: `tryGrade` in `app.js` and `check` in `trainer.js`. If they drift apart, the coach could pass a move and then call it a mistake.
 - Low-level code imports teaching code: `katago/search.js` and `engine-client.js` both import `coach.js`.
 
 ### 2. Contracts and validation
 
 - SGF files: validated well.
-- Saved settings: checked field by field inside `load()`, with no version number and no tests.
-- Training memory: `isRow` checks only the outer shape. See risk R1.
+- Saved settings: checked field by field in `app.js`, with no version number and no tests.
+- Saved game: read by `src/save.js`, with tests (since P0-3).
+- Training memory: every field that is read is checked (since P0-2).
 - Worker messages: no shape checks. Both sides ship together, so the risk is low. Out-of-range moves are refused, but only by accident, with messages like "NaN is already taken".
 
 ### 3. Error handling
 
 - A search returns `null` whether it was canceled, failed or given a bad position, so callers can't tell the player which.
 - `backends.js` discards the reason each graphics backend failed.
-- The main page has no handler for uncaught errors.
+- The main page had no handler for uncaught errors (added in P0-4).
 
 ### 4. Testing
 
-Reported coverage is 96.8% of lines and 88.7% of branches. **That leaves out `app.js`, `view.js`, `sound.js` and `zzfx.js`**, which no test loads. The newest modules have the weakest branch coverage: `panel.js` 45%, `trainer.js` 63%, `questions.js` and `turn.js` 75%. No browser test is checked in; the ones used in development were temporary scripts, and they caught layout faults the unit tests could not.
+Reported coverage is 96.8% of lines and 88.7% of branches. **That leaves out `app.js`, `view.js`, `sound.js` and `zzfx.js`**, which no test loads. The newest modules have the weakest branch coverage: on 2026-12-29, `panel.js` 57%, `trainer.js` 62%, `questions.js` 75% and `turn.js` 76%. No browser test is checked in; the ones used in development were temporary scripts, and they caught layout faults the unit tests could not.
 
 ### 5. Resilience
 
-Good for KataGo; missing for the built-in engine (R4) and for exceptions in the page (R3). After KataGo fails, it stays off until the page is reloaded.
+Good for KataGo. It was missing for the built-in engine (R4) and for exceptions in the page (R3); both are fixed. After KataGo fails, it stays off until the page is reloaded.
 
 ### 6. CI/CD
 
-`pages.yml` tests and builds. On this fork GitHub lists no workflows and no runs, `main` isn't protected and Pages isn't set up. The local Claude hooks run tests, but only for edits made through Claude. There is no lint, type check, audit, coverage floor or job timeout. CI uses Node 22; local development uses Node 24.
+`pages.yml` tests and builds every pull request and push to `main`, and publishes to Pages when `PUBLISH_PAGES` is `true` (it is). `main` is protected: changes need a pull request with a passing `build` check, for administrators too. The local Claude hooks run tests, but only for edits made through Claude. There is no lint, type check, audit, coverage floor or job timeout. CI uses Node 22; local development uses Node 24.
 
 ### 7. Observability
 
@@ -83,38 +84,40 @@ The KataGo fallback chain (WebGPU, WebGL, WASM, plain JS, then the built-in engi
 
 ## Stability Risks
 
-| ID | Risk | Evidence | Effect |
-|---|---|---|---|
-| R1 | One malformed training row stops the app from starting | Tested | The board appears but nothing works, on every reload, until storage is cleared. Unlikely, but the player can't fix it |
-| R2 | A save that can't be read is overwritten at once | Tested | The game is lost with no message |
-| R3 | An exception during the AI's move is silent | Tested | The page waits on "AI's move" with no explanation; only pressing **AI move** tries again |
-| R4 | A built-in engine worker that goes quiet is never noticed | Tested, 24 s | "Thinking" until the player takes back or starts a new game |
-| R5 | Two open tabs overwrite each other | Tested | One tab's training memory was lost. The saved game uses the same pattern (read) |
-| R6 | After 15 s without a read, a move is played unchecked and nothing says so | Read | The player may take silence as approval |
-| R7 | Broken code can reach `main` | Checked on GitHub | No gate runs |
-| R8 | Coaching claims can drift from KataGo's view | Measured earlier | About 1 in 10 "in danger" or "can capture" claims were doubtful before a fix, and nothing checked in would catch a return |
+| ID | Risk | Evidence | Effect | State |
+|---|---|---|---|---|
+| R1 | One malformed training row stops the app from starting | Tested | The board appears but nothing works, on every reload, until storage is cleared. Unlikely, but the player can't fix it | Fixed (P0-2) |
+| R2 | A save that can't be read is overwritten at once | Tested | The game is lost with no message | Fixed (P0-3) |
+| R3 | An exception during the AI's move is silent | Tested | The page waits on "AI's move" with no explanation; only pressing **AI move** tries again | Fixed (P0-4) |
+| R4 | A built-in engine worker that goes quiet is never noticed | Tested, 24 s | "Thinking" until the player takes back or starts a new game | Fixed (P0-5) |
+| R5 | Two open tabs overwrite each other | Tested | One tab's training memory was lost. The saved game uses the same pattern (read) | Open (P1-7) |
+| R6 | After 15 s without a read, a move is played unchecked and nothing says so | Read | The player may take silence as approval | Open (P1-3) |
+| R7 | Broken code can reach `main` | Checked on GitHub | Nothing has to pass before code lands | Fixed (P0-1) |
+| R8 | Coaching claims can drift from KataGo's view | Measured earlier | About 1 in 10 "in danger" or "can capture" claims were doubtful before a fix, and nothing checked in would catch a return | Open (P2-1) |
 
 R1 and R6 come from the new coached-turn code. R2 to R4 were there before it. R5 is both.
 
 ## Missing Infrastructure
 
-- **Gates:** CI that runs, branch protection, lint, type check, coverage floor, audit
+- **Gates:** lint, type check, coverage floor, audit
 - **Testing:** browser tests, fault injection on the page, a coaching-accuracy check
-- **Validation:** a versioned save format, full checks on training rows
+- **Validation:** a versioned save format
 - **Diagnostics:** a local error log the player can copy, reasons attached to failures
 - **Release:** a written rollback, a check of the live site after deploying
 
 ## Implementation Roadmap
 
-Suggested order: P0-1 first, so everything after it goes through the gate. Then P0-2 to P0-5, each with its test. P0-6 locks them in.
+What's left of P0: the browser tests (P0-6) that lock in P0-2 to P0-5.
 
 ### P0 – Critical Reliability Work
 
 #### P0-1: Commit the current work and turn the gate on
 
-**Problem:** The coached-turn code is uncommitted, and CI has never run on this fork (R7).
+**Status:** Done 2026-12-29. This fork publishes its own site, and the links in `index.html` point to it. `main` needs a pull request and a passing `build` check, with no approval required, and the rule covers administrators.
 
-**Recommendation:** Put the work on a branch and make passing CI a condition of merging.
+**Problem:** Code could reach `main` without passing CI (R7).
+
+**Recommendation:** Make passing CI a condition of merging.
 
 **Implementation:**
 1. Commit to a branch and open a pull request.
@@ -128,7 +131,7 @@ Suggested order: P0-1 first, so everything after it goes through the gate. Then 
 
 #### P0-2: Validate training memory completely
 
-**Status:** Validation done 2026-12-28, with tests.
+**Status:** Done 2026-12-28, with tests. `depth` isn't checked because nothing reads it. The fallback in `trainer.js` wasn't added: bad rows no longer reach it.
 
 **Problem:** A malformed row stops the app from starting (R1).
 
@@ -142,17 +145,21 @@ Suggested order: P0-1 first, so everything after it goes through the gate. Then 
 
 #### P0-3: Never overwrite a save that couldn't be read
 
+**Status:** Done 2026-12-29. The copy is offered in Settings until the player deletes it. If the copy can't be stored, nothing is saved over the original. Unit tested, and checked in a browser by hand-run script.
+
 **Problem:** `load()` fails, a new game starts, and `save()` replaces the old data (R2).
 
 **Recommendation:** Set the unreadable save aside, tell the player, and keep valid settings.
 
 **Implementation:** On failure, copy the raw text to `goYomi.v1.unreadable` before anything is saved. Show a message with a way to download it. Load settings and game separately, so one can fail without the other.
 
-**Affected files:** `src/app.js`, `src/storage.js`, new `test/save.test.js` (see P1-1)
+**Affected files:** `src/app.js`, new `src/save.js`, `index.html`, new `test/save.test.js`
 
 **Done when:** a save with an illegal move is still recoverable after the page has loaded and a move has been played.
 
 #### P0-4: Catch and show unexpected errors
+
+**Status:** Done 2026-12-29, except recording the error, which waits for P1-4 (it goes to the console). An engine that gives no answer is handled the same way. Checked in a browser by hand-run script; no checked-in test until P0-6.
 
 **Problem:** An exception while the AI is moving leaves the game waiting silently (R3).
 
@@ -165,6 +172,8 @@ Suggested order: P0-1 first, so everything after it goes through the gate. Then 
 **Done when:** an injected error during the AI's move leads to a move or a visible message.
 
 #### P0-5: Give the built-in engine a watchdog
+
+**Status:** Done 2026-12-29, with tests. The worker sends a heartbeat every 2 s while searching; 30 s of silence (60 s while it loads) counts as failure.
 
 **Problem:** `Engine` waits forever for a silent worker (R4). It is the fallback, so nothing is behind it.
 
@@ -201,13 +210,15 @@ CI machines have no GPU, so use a low coach depth and wait on game state, not on
 
 #### P1-1: One module for the save format
 
-**Problem:** Validation is buried in `app.js`, with no version and no tests.
+**Status:** Started 2026-12-29: `src/save.js` reads the saved game. Still in `app.js`: checking the settings and writing the save. No version yet.
+
+**Problem:** Part of the save format is still in `app.js`, with no version.
 
 **Recommendation:** Move it to a pure module with an explicit version.
 
-**Implementation:** Create `src/save.js` with `parseSave(text)` and `serializeSave(state)`. Include `version`, migrations for older saves, and sample saves of each version as fixtures.
+**Implementation:** Move the settings checks and the writing into `src/save.js`. Include `version`, migrations for older saves, and sample saves of each version as fixtures.
 
-**Affected files:** new `src/save.js`, `src/app.js`, new `test/save.test.js`, `test/fixtures/`
+**Affected files:** `src/save.js`, `src/app.js`, `test/save.test.js`, `test/fixtures/`
 
 #### P1-2: One implementation of grading
 
@@ -357,19 +368,19 @@ CI machines have no GPU, so use a low coach depth and wait on game state, not on
 
 ## Production Readiness Checklist
 
-State on the review date. Copy the list into each release's pull request.
+State on 2026-12-29. Copy the list into each release's pull request.
 
 - [x] All unit tests pass
 - [x] The build succeeds
 - [x] No known dependency vulnerabilities
 - [x] Vendored files match their sources
-- [ ] CI ran on the exact commit being released (P0-1)
+- [ ] CI ran on the exact commit being released (it does on every push to `main`; check the run)
 - [ ] Browser tests pass on the built page (P0-6)
 - [ ] Lint and type checks pass (P1-5)
 - [ ] Saves from the previous release open correctly (P1-1)
-- [ ] Damaged storage doesn't stop the game (P0-2, P0-3)
-- [ ] The game continues when either engine fails (KataGo: yes. Built-in: P0-5)
-- [ ] Unexpected errors are shown and recorded (P0-4, P1-4)
+- [x] Damaged storage doesn't stop the game (P0-2, P0-3)
+- [x] The game continues when either engine fails (P0-5)
+- [ ] Unexpected errors are shown (yes, P0-4) and recorded (P1-4)
 - [ ] Coaching accuracy measured, if coaching changed (P2-1)
 - [ ] Played by keyboard and with a screen reader, if the page changed
 - [ ] Tried on a real phone or tablet
