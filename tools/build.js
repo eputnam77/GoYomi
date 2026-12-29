@@ -5,7 +5,7 @@
 // (app.js for the page, engine-worker.js and katago-worker.js for the search
 // workers), so the result does not rely on module workers. The KataGo network
 // and the vendored TensorFlow.js are copied alongside, and every file is
-// addressed with a stamp of its contents (see "build" below). dist/goyomi.zip
+// addressed with a stamp of its contents (see "build" below). dist/stonefirst-go.zip
 // is the same thing for hosts that take an upload, such as itch.io.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -249,7 +249,7 @@ for (const [name, data] of files) {
 const kb = n => `${(n / 1024).toFixed(1)} KB`;
 for (const [name, data] of files) console.log(`  ${name.padEnd(36)} ${kb(data.length)}`);
 if (!noZip) {
-  fs.writeFileSync(path.join(dist, 'goyomi.zip'), archive);
-  console.log(`  ${'goyomi.zip'.padEnd(36)} ${kb(fs.statSync(path.join(dist, 'goyomi.zip')).size)}`);
+  fs.writeFileSync(path.join(dist, 'stonefirst-go.zip'), archive);
+  console.log(`  ${'stonefirst-go.zip'.padEnd(36)} ${kb(fs.statSync(path.join(dist, 'stonefirst-go.zip')).size)}`);
 }
 console.log(`Built ${path.relative(root, dist) || dist} (${files.size} files${noZip ? '' : ' + zip'}), version ${version}`);

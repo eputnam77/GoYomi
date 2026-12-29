@@ -29,14 +29,15 @@ export const NUMBERS_NOTE = 'The number on a stone is its liberties: the empty p
 // Under the board: that note, else a reminder (questions.js fewLibertiesNote).
 export const boardNoteHtml = (explain, reminder) => explain ? `<p>${NUMBERS_NOTE}</p><button data-act="numbers-seen">Got it</button>` : reminder ? `<p>${reminder}</p>` : '';
 
-// The two kinds of help, smaller one first.
-const HELP = 'A clue shows where to look. Best moves shows the answer.';
+// The kinds of help, smaller ones first.
+const HELP = 'A clue shows where to look. What do they want shows their plan. Best moves shows the answer.';
+const want = ctx => button('want', ctx.wantOn ? 'Hide what they want' : 'What do they want?');
 const best = ctx => !ctx.hintsAlways && button('hint', ctx.hintsOn ? 'Hide best moves' : 'Show best moves');
 // ctx.hints: { text, notes } while the best moves are on the board.
 export const hintHtml = h => `<div class="tr-hints"><p class="small">${h.text}</p>${h.notes.length ? `<ul class="explain">${h.notes.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}</div>`;
 const hints = ctx => ctx.hints ? hintHtml(ctx.hints) : '';
 
-// trainer: trainer.js. ctx: { board, depth, me, hints, hintsOn, hintsAlways } of the position on show.
+// trainer: trainer.js. ctx: { board, depth, me, hints, hintsOn, hintsAlways, wantOn } of the position on show.
 export function trainerHtml(trainer, ctx) {
   const { turn, question: q } = trainer, at = turn.proposal == null ? '' : ptName(turn.proposal);
   const response = turn.response ? `<p class="tr-response ${turn.response.result}">${turn.response.text}</p>` : '';
@@ -51,11 +52,11 @@ export function trainerHtml(trainer, ctx) {
       const text = trainer.quiet ? 'Trying a different move? I\'ll check it before it\'s played.' : opening || 'Your move.';
       return response + ask(text) + (focus ? `<p class="tr-focus"><b>This game, work on: ${focus.name}.</b> ${focus.habit}</p>` : '') + areaList(turn)
         + (trainer.nudge && !turn.areas ? help('Take your time. If you\'re not sure, ask for a clue.') : '')
-        + hints(ctx) + actions([where, best(ctx)]) + (where && !ctx.hints ? help(HELP) : '');
+        + hints(ctx) + actions([where, want(ctx), best(ctx)]) + (where && !ctx.hints ? help(HELP) : '');
     }
     case 'checking': return ask(`Checking ${at}…`) + actions([button('insist', 'Play it now'), button('withdraw', 'Take it back')]);
     case 'challenged': return `<div class="tr-challenge">${ask(turn.challenge.text)}</div>` + help('Choose another point, or play it anyway.') + areaList(turn)
-      + hints(ctx) + actions([button('insist', `Play ${at} anyway`), where, best(ctx)]);
+      + hints(ctx) + actions([button('insist', `Play ${at} anyway`), where, want(ctx), best(ctx)]);
     default: return ask(`Playing ${at}.`);
   }
 }

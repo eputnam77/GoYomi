@@ -2,7 +2,7 @@
 // area (Benson) and ladder search, on a flat 9x9 array (index y*9+x; 0 empty,
 // 1 black, 2 white). The net was trained on exactly these features, so they
 // follow KataGo's C++ (cpp/game/board.cpp) step for step rather than reusing
-// GoYomi's own board and ladder code.
+// StoneFirst's own board and ladder code.
 //
 // Ported from Web KaTrain (src/engine/katago/fastBoard.ts).
 // Copyright (c) 2026 Web KatRain Contributors. MIT License.

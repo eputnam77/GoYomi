@@ -3,26 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GoYomi · 9×9</title>
+<title>StoneFirst Go · 9×9</title>
 <meta name="description" content="Learn Go by playing. 9×9 games against an opponent that scales from beginner to strong, with a coach that grades and explains every move.">
 <meta name="theme-color" content="#dcb066">
-<link rel="canonical" href="https://eputnam77.github.io/GoYomi/">
+<link rel="canonical" href="https://eputnam77.github.io/StoneFirstGo/">
 
 <!-- Social sharing (Open Graph is used by Facebook, Discord, Slack, LinkedIn…; Twitter reads its own tags first) -->
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="GoYomi">
-<meta property="og:title" content="GoYomi · Learn 9×9 Go with a coach that explains every move">
+<meta property="og:site_name" content="StoneFirst Go">
+<meta property="og:title" content="StoneFirst Go · Learn 9×9 Go with a coach that explains every move">
 <meta property="og:description" content="Free, in your browser. Play an opponent that scales from beginner to strong, with hints, move grades and plain-language explanations.">
-<meta property="og:url" content="https://eputnam77.github.io/GoYomi/">
-<meta property="og:image" content="https://eputnam77.github.io/GoYomi/social.png">
-<meta property="og:image:width" content="1774">
-<meta property="og:image:height" content="887">
-<meta property="og:image:alt" content="A 9×9 Go board next to the GoYomi coach panel and game graph">
+<meta property="og:url" content="https://eputnam77.github.io/StoneFirstGo/">
+<meta property="og:image" content="https://eputnam77.github.io/StoneFirstGo/social.png">
+<meta property="og:image:width" content="1920">
+<meta property="og:image:height" content="1200">
+<meta property="og:image:alt" content="A 9×9 Go board next to the StoneFirst Go coach panel and game graph">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="GoYomi · Learn 9×9 Go with a coach that explains every move">
+<meta name="twitter:title" content="StoneFirst Go · Learn 9×9 Go with a coach that explains every move">
 <meta name="twitter:description" content="Free, in your browser. Play an opponent that scales from beginner to strong, with hints, move grades and plain-language explanations.">
-<meta name="twitter:image" content="https://eputnam77.github.io/GoYomi/social.png">
-<meta name="twitter:image:alt" content="A 9×9 Go board next to the GoYomi coach panel and game graph">
+<meta name="twitter:image" content="https://eputnam77.github.io/StoneFirstGo/social.png">
+<meta name="twitter:image:alt" content="A 9×9 Go board next to the StoneFirst Go coach panel and game graph">
 
 <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icon.png">
@@ -31,20 +31,21 @@
 <script type="module" src="src/app.js"></script>
 </head>
 <body>
-<noscript><p style="margin:24px;font:16px system-ui">GoYomi needs JavaScript to run. Please enable it, or open the page in a current browser.</p></noscript>
+<noscript><p style="margin:24px;font:16px system-ui">StoneFirst Go needs JavaScript to run. Please enable it, or open the page in a current browser.</p></noscript>
 <div class="app">
   <main class="board-col">
     <header class="topbar">
-      <h1 class="brand">GoYomi <span>9×9</span></h1>
+      <h1 class="brand">StoneFirst <span>Go</span></h1>
       <button id="coachBadge" class="coach-badge" type="button" hidden></button>
       <div class="players">
         <div class="player" id="pBlack" title="Captured stones">
           <span class="stone-icon black"></span><span class="pname">Black</span><span class="caps">0</span>
         </div>
         <div class="player" id="pWhite" title="Captured stones">
-          <span class="stone-icon white"></span><span class="pname">White</span><span class="caps">0</span>
+          <span class="stone-icon white"></span><span class="pname">White</span><select id="optLevel" class="level-pick" aria-label="Opponent's strength" title="Your opponent's strength. You can change it at any time."></select><span class="caps">0</span>
         </div>
       </div>
+      <button id="btnTheme" class="theme" type="button"></button>
     </header>
 
     <div id="board" class="board-wrap"></div>
@@ -54,11 +55,11 @@
 
     <div id="boardNote" class="board-note" hidden></div>
     <div class="controls">
-      <button id="btnPass" title="Pass (P)">Pass</button>
-      <button id="btnUndo" title="Take back your last move (U)">↶ Take back</button>
-      <button id="btnHint" title="Show the coach's best moves (H)">💡 Hint</button>
-      <button id="btnThreat" title="What does the opponent want to play here? (O)">👁 Their idea</button>
-      <button id="btnAI" title="Play the coach's best move for the side to move (full strength, whatever the AI level)">🤖 AI move</button>
+      <button id="btnPass" title="Skip your turn, when no move gains anything. Two passes in a row end the game. (P)">Pass</button>
+      <button id="btnUndo" title="Undo your last move, and the reply to it (U)">↶ Take back</button>
+      <button id="btnHint" title="Show the coach's best moves (H)">💡 Best moves</button>
+      <button id="btnThreat" title="What your opponent would play here if you didn't answer (O)">👁 What do they want?</button>
+      <button id="btnAI" title="The coach plays its best move for you, at full strength">🤖 Play for me</button>
       <button id="btnResign">Resign</button>
       <button id="btnNew" class="primary">New game</button>
     </div>
@@ -123,7 +124,6 @@
     <section class="card">
       <h2>Settings</h2>
       <div class="settings">
-        <label>AI strength <select id="optLevel"></select></label>
         <label>Coach guidance <select id="optGuide"></select></label>
         <small class="muted help">Before each move the coach can ask what you see, and stop you before a serious mistake.</small>
         <details class="fold" data-fold="coach">
@@ -196,6 +196,10 @@
 
     <section class="card learn">
       <h2>Learn</h2>
+      <details data-fold="pieces">
+        <summary>Pieces and words, in pictures</summary>
+        <div id="gallery"></div>
+      </details>
       <details data-fold="rules" open>
         <summary>The rules in one minute</summary>
         <p>Players take turns placing a stone on an empty intersection. Stones never move.</p>
@@ -222,12 +226,12 @@
           <li>When in doubt, defend. With Chinese counting an extra stone inside your own area costs nothing, so make sure your groups are safe before you pass.</li>
           <li>Pass only when no move gains anything: fill the neutral points between your area and your opponent's first, as each is worth a point. The coach warns you if you pass too early.</li>
           <li>Unsure? Hover a point: the preview shows captures, ataris and your stone's liberties.</li>
-          <li>Stuck? Press <b>Hint</b> for the coach's best moves, or <b>Their idea</b> to see what your opponent is planning.</li>
+          <li>Stuck? Ask for a clue, press <b>What do they want?</b> to see what your opponent is planning, or see the coach's <b>Best moves</b>.</li>
         </ul>
       </details>
       <details data-fold="keys">
         <summary>Keyboard</summary>
-        <p><kbd>←</kbd>/<kbd>→</kbd> step · <kbd>Home</kbd>/<kbd>End</kbd> start/latest (on the board or its buttons) · <kbd>U</kbd> take back · <kbd>H</kbd> hint · <kbd>O</kbd> their idea · <kbd>P</kbd> pass · <kbd>Esc</kbd> clear markers<br>
+        <p><kbd>←</kbd>/<kbd>→</kbd> step · <kbd>Home</kbd>/<kbd>End</kbd> start/latest (on the board or its buttons) · <kbd>U</kbd> take back · <kbd>H</kbd> best moves · <kbd>O</kbd> what they want · <kbd>P</kbd> pass · <kbd>Esc</kbd> clear markers<br>
         <kbd>L</kbd> liberties · <kbd>A</kbd> atari · <kbd>T</kbd> territory · <kbd>V</kbd> preview · <kbd>G</kbd> grades · <kbd>B</kbd> best moves · <kbd>N</kbd> numbers<br><kbd>Tab</kbd> to the board, then <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> move · <kbd>Enter</kbd> play · <kbd>PgUp</kbd>/<kbd>PgDn</kbd> step · <kbd>S</kbd> speech · <kbd>R</kbd> repeat<br>
         The letter keys can be turned off in Settings (Single-key shortcuts).</p>
       </details>
@@ -235,7 +239,7 @@
 
     <footer class="credits">
       A modified version of <a href="https://github.com/KilledByAPixel/GoYomi" target="_blank" rel="noopener">GoYomi</a> © 2026 Frank Force, with a coach that asks before you move.<br>
-      Free and open source: <a href="https://github.com/eputnam77/GoYomi" target="_blank" rel="noopener">this version's code</a> · <a href="https://github.com/eputnam77/GoYomi/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0 license</a><br>
+      Free and open source: <a href="https://github.com/eputnam77/StoneFirstGo" target="_blank" rel="noopener">this version's code</a> · <a href="https://github.com/eputnam77/StoneFirstGo/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0 license</a><br>
       The AI and coach use a <a href="https://github.com/lightvector/KataGo" target="_blank" rel="noopener">KataGo</a> network.
     </footer>
   </div>

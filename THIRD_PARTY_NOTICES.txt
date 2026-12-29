@@ -1,4 +1,5 @@
-GoYomi includes work from these projects.
+StoneFirst Go is a modified version of GoYomi (https://github.com/KilledByAPixel/GoYomi),
+© 2026 Frank Force, under GPL-3.0 (see LICENSE). It also includes work from these projects.
 
 --------------------------------------------------------------------------------
 Web KaTrain (https://github.com/Sir-Teo/web-katrain)

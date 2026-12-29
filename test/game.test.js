@@ -254,7 +254,7 @@ test('SGF: names, result and game details survive a load and save', () => {
   const out = g.toSGF();
   for (const prop of ['PB[Alice]', 'PW[Bob]', 'BR[3k]', 'WR[2k]', 'EV[Club night]', 'GN[Round 1]', 'DT[2026-09-28]', 'PC[Online]', 'RE[W+R]']) assert.ok(out.includes(prop), prop);
   assert.ok(!out.includes('PB[Black]'));
-  // And again: a GoYomi save loaded and saved keeps them too.
+  // And again: a StoneFirst Go save loaded and saved keeps them too.
   assert.equal(Game.fromSGF(out).toSGF(), out);
 });
 
@@ -301,10 +301,10 @@ test('SGF: autosave and reload don\'t turn default names into a record\'s names'
   assert.ok(!/PB\[|PW\[/.test(saved), 'no names written when there are none');
   const back = Game.fromSGF(saved);
   assert.equal(back.info.PB, undefined);
-  assert.ok(back.toSGF({ black: 'Human', white: 'GoYomi Pebble' }).includes('PB[Human]PW[GoYomi Pebble]'));
+  assert.ok(back.toSGF({ black: 'Human', white: 'StoneFirst Pebble' }).includes('PB[Human]PW[StoneFirst Pebble]'));
   // An older autosave with the placeholder names isn't taken as real players either.
   const old = Game.fromSGF('(;GM[1]SZ[9]KM[7]PB[Black]PW[White];B[ee])');
-  assert.ok(old.toSGF({ black: 'Human', white: 'GoYomi Pebble' }).includes('PB[Human]PW[GoYomi Pebble]'));
+  assert.ok(old.toSGF({ black: 'Human', white: 'StoneFirst Pebble' }).includes('PB[Human]PW[StoneFirst Pebble]'));
 });
 
 test('SGF: a handicap needs its stones; no stones or an impossible count means no handicap', () => {
@@ -394,7 +394,7 @@ test('SGF: an illegal move says which move and why', () => {
   assert.equal(loadError('(;GM[1]SZ[9];B[ba];W[ia];B[ab];W[aa])'), 'move 4, White A9, is against the rules (it is suicide).');
 });
 
-test('SGF: a missing KM means no komi; GoYomi\'s own files always say', () => {
+test('SGF: a missing KM means no komi; StoneFirst Go\'s own files always say', () => {
   assert.equal(Game.fromSGF('(;GM[1]SZ[9];B[ee])').komi, 0);
   assert.equal(Game.fromSGF('(;GM[1]SZ[9]KM[6.5];B[ee])').komi, 6.5);
   assert.equal(Game.fromSGF('(;GM[1]SZ[9]KM[6,5])').komi, 6.5);

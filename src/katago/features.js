@@ -1,5 +1,5 @@
 // KataGo's v7 input features (cpp/neuralnet/nninputs.cpp, fillRowV7) for
-// GoYomi's rules: area scoring, positional superko, no suicide, friendly pass.
+// StoneFirst's rules: area scoring, positional superko, no suicide, friendly pass.
 //
 // Ported from Web KaTrain (src/engine/katago/featuresV7Fast.ts, historyV7.ts).
 // Copyright (c) 2026 Web KatRain Contributors. MIT License.

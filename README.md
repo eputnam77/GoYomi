@@ -1,10 +1,10 @@
-# GoYomi · 9×9
+# StoneFirst Go · 9×9
 
 Learn Go by playing. 9×9 games against an AI that scales from almost random
 to genuinely strong, with a coach that grades every move, explains what
 happened, and shows you what it would have played.
 
-## ▶ [Play GoYomi in your browser](https://eputnam77.github.io/GoYomi/)
+## ▶ [Play StoneFirst Go in your browser](https://eputnam77.github.io/StoneFirstGo/)
 
 This is a modified version of [GoYomi](https://github.com/KilledByAPixel/GoYomi)
 by Frank Force. Changes since December 2026: a coach that asks questions before
@@ -12,7 +12,7 @@ each move, challenges mistakes, and remembers what to work on.
 
 🎬 [Watch the original game's trailer](https://www.youtube.com/watch?v=wnoOzaIg9Cs)
 
-![GoYomi: a game in progress with the coach panel and game graph](social.png)
+![StoneFirst Go: a game in progress with the coach panel and game graph](social.png)
 
 ## What you get
 
@@ -39,14 +39,14 @@ each move, challenges mistakes, and remembers what to work on.
   keep passing over, and warns you before you
   pass too early. Turn on **Find better moves yourself** to get another try
   after a mistake before the coach shows its move.
-- **Accessible: play by keyboard or by ear.** GoYomi is built to be played
+- **Accessible: play by keyboard or by ear.** StoneFirst Go is built to be played
   without a mouse or without seeing the board. Tab to the board and play
   with the arrow keys and Enter; every point you move to is described.
   Screen readers hear every move, the coach's comments, hints and warnings,
   and the **Coach's voice** reads them aloud. Hover any
   point the coach mentions to see where it is on the board.
 - **Hints when you want them.** Ask for the best moves and why each one
-  is good (a move shown here is never then graded a mistake), or press **Their idea** to see what your opponent is planning and
+  is good (a move shown here is never then graded a mistake), or press **What do they want?** to see what your opponent is planning and
   what ignoring it costs.
 - **See the board like a stronger player.** Overlays for liberties, atari
   alerts, territory, move preview and move numbers.
@@ -75,7 +75,7 @@ kyu on 9×9) sits around Reed: it beat Sprout 14 games to 6, lost to Reed 6
 to 11, and lost all 20 of its games against River and against Dragon.
 Phoenix, KataGo thinking longer, won 33 of its 37 decided games against
 Dragon; it thinks for at most 10 seconds a move, so on slow devices it reads
-less. Where KataGo can't run, GoYomi's own engine plays instead.
+less. Where KataGo can't run, StoneFirst's own engine plays instead.
 
 © 2026 Frank Force. Free and open source under the [GPL-3.0 license](LICENSE).
 The AI and the coach use a [KataGo](https://github.com/lightvector/KataGo)
